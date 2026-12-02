@@ -126,7 +126,7 @@ def _mysql_connect(database=None):
         password=os.getenv("DB_PASSWORD", ""),
         cursorclass=pymysql.cursors.DictCursor,
         autocommit=True,
-        connect_timeout=3,
+        connect_timeout=5,
     )
     if database:
         kwargs["database"] = database
@@ -138,20 +138,31 @@ def init_db():
     global _db_backend, _mysql_notice
     mode = os.getenv("DB_BACKEND", "auto").strip().lower()
     db_name = os.getenv("DB_NAME", "resume_ai")
-    if not re.fullmatch(r"[A-Za-z0-9_]+", db_name):
-        raise ValueError("Invalid DB_NAME; use only letters, numbers, and underscores.")
+    if not re.fullmatch(r"[A-Za-z0-9_$]+", db_name):
+        raise ValueError("Invalid DB_NAME; use only letters, numbers, underscores, and $.")
 
     if mode in ("auto", "mysql"):
         try:
-            con = _mysql_connect()
             try:
-                with con.cursor() as cur:
-                    cur.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4")
-                    cur.execute(f"USE `{db_name}`")
-                    for ddl in MYSQL_TABLES:
-                        cur.execute(ddl)
-            finally:
-                con.close()
+                con = _mysql_connect(database=db_name)
+                try:
+                    with con.cursor() as cur:
+                        for ddl in MYSQL_TABLES:
+                            cur.execute(ddl)
+                finally:
+                    con.close()
+            except pymysql.err.OperationalError as op_err:
+                if op_err.args and op_err.args[0] != 1049:
+                    raise
+                con = _mysql_connect()
+                try:
+                    with con.cursor() as cur:
+                        cur.execute(f"CREATE DATABASE IF NOT EXISTS `{db_name}` CHARACTER SET utf8mb4")
+                        cur.execute(f"USE `{db_name}`")
+                        for ddl in MYSQL_TABLES:
+                            cur.execute(ddl)
+                finally:
+                    con.close()
             _db_backend = "mysql"
             _mysql_notice = None
             return _db_backend
