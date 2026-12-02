@@ -9,6 +9,20 @@ from xml.sax.saxutils import escape
 
 import pymysql
 from flask import Flask, jsonify, request, send_file, session
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None
+    dict_row = None
+
+try:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+except ImportError:
+    psycopg2 = None
+    RealDictCursor = None
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -118,6 +132,66 @@ SQLITE_TABLES = (
 )
 
 
+POSTGRES_TABLES = (
+    """
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(100) NOT NULL,
+      email VARCHAR(150) NOT NULL UNIQUE,
+      password_hash VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS resumes (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title VARCHAR(120) NOT NULL,
+      data TEXT NOT NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS analyses (
+      id SERIAL PRIMARY KEY,
+      resume_id INTEGER NOT NULL REFERENCES resumes(id) ON DELETE CASCADE,
+      job_title VARCHAR(120),
+      score INTEGER, coverage INTEGER, similarity INTEGER,
+      matched TEXT, missing TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+)
+
+
+def _pg_dsn():
+    url = os.getenv("DATABASE_URL", "").strip()
+    if url:
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        if "sslmode=" not in url and "localhost" not in url and "127.0.0.1" not in url:
+            sep = "&" if "?" in url else "?"
+            url = f"{url}{sep}sslmode=require"
+        return url
+    host = os.getenv("DB_HOST", "localhost")
+    port = os.getenv("DB_PORT", "5432")
+    user = os.getenv("DB_USER", "postgres")
+    password = os.getenv("DB_PASSWORD", "")
+    dbname = os.getenv("DB_NAME", "neondb")
+    default_ssl = "prefer" if host in ("localhost", "127.0.0.1") else "require"
+    sslmode = os.getenv("DB_SSLMODE", default_ssl)
+    return f"postgresql://{user}:{password}@{host}:{port}/{dbname}?sslmode={sslmode}"
+
+
+def _pg_connect():
+    dsn = _pg_dsn()
+    if psycopg is not None:
+        return psycopg.connect(dsn, row_factory=dict_row, connect_timeout=10)
+    if psycopg2 is not None:
+        return psycopg2.connect(dsn, cursor_factory=RealDictCursor, connect_timeout=10)
+    raise RuntimeError("PostgreSQL requires 'psycopg[binary]' or 'psycopg2-binary'. Run: pip install -r requirements.txt")
+
+
 def _mysql_connect(database=None):
     kwargs = dict(
         host=os.getenv("DB_HOST", "localhost"),
@@ -141,9 +215,27 @@ def _sqlite_connect():
 
 
 def init_db():
-    """Initialize MySQL schema if reachable, or fall back to local SQLite in auto mode."""
+    """Initialize PostgreSQL (NeonDB/DATABASE_URL), MySQL, or local SQLite fallback."""
     global _db_backend, _mysql_notice
     mode = os.getenv("DB_BACKEND", "auto").strip().lower()
+    db_url = os.getenv("DATABASE_URL", "").strip()
+    use_postgres = mode in ("postgres", "postgresql") or (
+        mode == "auto" and db_url.startswith(("postgres://", "postgresql://"))
+    )
+
+    if use_postgres:
+        con = _pg_connect()
+        try:
+            with con.cursor() as cur:
+                for ddl in POSTGRES_TABLES:
+                    cur.execute(ddl)
+            con.commit()
+        finally:
+            con.close()
+        _db_backend = "postgres"
+        _mysql_notice = None
+        return _db_backend
+
     db_name = os.getenv("DB_NAME", "resume_ai")
     if not re.fullmatch(r"[A-Za-z0-9_$]+", db_name):
         raise ValueError("Invalid DB_NAME; use only letters, numbers, underscores, and $.")
@@ -199,6 +291,29 @@ def _ensure_db():
 
 def q(sql, args=(), one=False):
     _ensure_db()
+    if _db_backend == "postgres":
+        sql_clean = sql.lstrip()
+        upper = sql_clean.upper()
+        con = _pg_connect()
+        try:
+            with con.cursor() as cur:
+                if upper.startswith("SELECT"):
+                    cur.execute(sql_clean, args)
+                    if one:
+                        row = cur.fetchone()
+                        return dict(row) if row is not None else None
+                    return [dict(r) for r in cur.fetchall()]
+                if upper.startswith("INSERT") and "RETURNING" not in upper:
+                    cur.execute(f"{sql_clean} RETURNING id", args)
+                    row = cur.fetchone()
+                    con.commit()
+                    return row["id"]
+                cur.execute(sql_clean, args)
+                con.commit()
+                return cur.rowcount
+        finally:
+            con.close()
+
     if _db_backend == "sqlite":
         sqlite_sql = sql.replace("%s", "?")
         con = _sqlite_connect()
