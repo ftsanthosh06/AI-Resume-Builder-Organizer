@@ -133,6 +133,13 @@ def _mysql_connect(database=None):
     return pymysql.connect(**kwargs)
 
 
+def _sqlite_connect():
+    con = sqlite3.connect(SQLITE_PATH, timeout=15)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    return con
+
+
 def init_db():
     """Initialize MySQL schema if reachable, or fall back to local SQLite in auto mode."""
     global _db_backend, _mysql_notice
@@ -172,9 +179,8 @@ def init_db():
                 raise
             print(f"[DB] MySQL unavailable ({_mysql_notice}); falling back to SQLite at {SQLITE_PATH}")
 
-    con = sqlite3.connect(SQLITE_PATH)
+    con = _sqlite_connect()
     try:
-        con.execute("PRAGMA foreign_keys = ON")
         for ddl in SQLITE_TABLES:
             con.execute(ddl)
         con.commit()
@@ -195,10 +201,8 @@ def q(sql, args=(), one=False):
     _ensure_db()
     if _db_backend == "sqlite":
         sqlite_sql = sql.replace("%s", "?")
-        con = sqlite3.connect(SQLITE_PATH)
-        con.row_factory = sqlite3.Row
+        con = _sqlite_connect()
         try:
-            con.execute("PRAGMA foreign_keys = ON")
             cur = con.execute(sqlite_sql, args)
             if sqlite_sql.lstrip().upper().startswith("SELECT"):
                 return dict(row) if one and (row := cur.fetchone()) is not None else (None if one else [dict(r) for r in cur.fetchall()])
