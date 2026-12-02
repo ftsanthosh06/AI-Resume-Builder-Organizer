@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResumeForge</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<section id="auth">
+  <div class="auth-card">
+    <h1>ResumeForge</h1>
+    <p class="lead">Build a clean resume, then check it against any job description.</p>
+    <input id="a-name" placeholder="Full name (sign up only)" autocomplete="name">
+    <input id="a-email" type="email" placeholder="Email" autocomplete="email">
+    <input id="a-pass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+    <div class="row"><button id="b-login">Log in</button><button id="b-reg" class="ghost">Create account</button></div>
+    <p id="a-err" class="err" role="alert"></p>
+  </div>
+</section>
+<section id="app" hidden>
+  <header><strong>ResumeForge</strong><span id="who"></span><button id="b-out" class="ghost">Log out</button></header>
+  <main>
+    <aside><button id="b-new">New resume</button><ul id="list"></ul></aside>
+    <div class="editor">
+      <div class="row"><input id="title" placeholder="Version name, e.g. Java Developer"><button id="b-save">Save</button><button id="b-pdf" class="ghost">Download PDF</button></div>
+      <div id="form"></div>
+    </div>
+    <div class="side">
+      <h2>Preview</h2><article id="preview" class="paper"></article>
+      <h2>Optimize for a job</h2>
+      <input id="jt" placeholder="Job title">
+      <textarea id="jd" rows="6" placeholder="Paste the job description"></textarea>
+      <button id="b-an">Analyze resume</button>
+      <div id="result"></div>
+    </div>
+  </main>
+</section>
+<script src="app.js"></script></body></html>
