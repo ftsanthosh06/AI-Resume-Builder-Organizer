@@ -2,13 +2,48 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 const TEMPLATES = [
-  { id: "wps-executive", name: "WPS Executive", badge: "WPS Office Style", cat: "wps", accent: "#1e40af", font: "sans", desc: "Corporate top-bar header with crisp section dividers." },
-  { id: "kickresume-modern", name: "KickResume Modern", badge: "KickResume Style", cat: "kickresume", accent: "#be123c", font: "sans", desc: "Bold full-bleed header banner with modern skill pills." },
-  { id: "canva-twocol", name: "Canva Two-Column", badge: "Canva Style", cat: "canva", accent: "#7c3aed", font: "sans", desc: "Two-column layout with tinted sidebar for skills & info." },
-  { id: "ats-classic", name: "ATS Classic", badge: "ATS-Friendly", cat: "ats", accent: "#1f2937", font: "serif", desc: "Traditional centered serif layout built for ATS parsers." },
-  { id: "minimal-mono", name: "Minimalist Mono", badge: "WPS Office Style", cat: "wps", accent: "#0f3d42", font: "mono", desc: "Clean whitespace-driven layout with subtle uppercase labels." },
-  { id: "tech-compact", name: "Tech Compact", badge: "KickResume Style", cat: "kickresume", accent: "#047857", font: "sans", desc: "High-density engineering layout with split header." }
+  { id: "wps-executive", name: "Executive Classic", badge: "Corporate", cat: "corporate", kind: "resume", accent: "#1e40af", font: "sans", desc: "Corporate top-bar header with crisp section dividers." },
+  { id: "kickresume-modern", name: "Modern Banner", badge: "Modern", cat: "modern", kind: "resume", accent: "#be123c", font: "sans", desc: "Bold full-bleed header banner with modern skill pills." },
+  { id: "canva-twocol", name: "Creative Two-Column", badge: "Two-Column", cat: "twocol", kind: "resume", accent: "#7c3aed", font: "sans", desc: "Two-column layout with tinted sidebar for skills & info." },
+  { id: "ats-classic", name: "ATS Standard", badge: "ATS-Friendly", cat: "ats", kind: "resume", accent: "#1f2937", font: "serif", desc: "Traditional centered serif layout built for ATS parsers." },
+  { id: "minimal-mono", name: "Minimalist Clean", badge: "Minimalist", cat: "corporate", kind: "resume", accent: "#0f3d42", font: "mono", desc: "Clean whitespace-driven layout with subtle uppercase labels." },
+  { id: "tech-compact", name: "Tech Compact", badge: "Engineering", cat: "modern", kind: "resume", accent: "#047857", font: "sans", desc: "High-density engineering layout with split header." },
+  { id: "cv-academic", name: "Academic CV", badge: "Curriculum Vitae", cat: "cv", kind: "cv", accent: "#0f3d42", font: "serif", desc: "Formal academic CV with double-ruled header for research & teaching." },
+  { id: "cv-executive", name: "Executive CV", badge: "Curriculum Vitae", cat: "cv", kind: "cv", accent: "#1e40af", font: "sans", desc: "Comprehensive multi-section CV with bold left accent bar." },
+  { id: "cv-research", name: "Research & Technical CV", badge: "Curriculum Vitae", cat: "cv", kind: "cv", accent: "#047857", font: "sans", desc: "Two-column CV highlighting skills, education, and publications." }
 ];
+
+const SAMPLE_CV = {
+  name: "Dr. Maya Lin",
+  email: "maya.lin@university.edu",
+  phone: "+1 (555) 890-1122",
+  location: "Boston, MA",
+  links: "orcid.org/0000-0002-1234 | scholar.google.com/mayalin",
+  objective: "Research Scientist & Lecturer specializing in Natural Language Processing, Machine Learning, and distributed systems with 12+ peer-reviewed publications.",
+  skills: "Python, PyTorch, TensorFlow, NLP, Machine Learning, PostgreSQL, Docker, AWS, LaTeX",
+  experience: "Assistant Professor of Computer Science | Boston Tech University | 2022 - Present | Leading NLP lab of 6 researchers; taught Graduate Machine Learning.\nPostdoctoral Research Fellow | MIT CSAIL | 2020 - 2022 | Published 5 papers on efficient transformer architectures.",
+  education: "Ph.D. in Computer Science | Stanford University | 2016 - 2020 | Dissertation: Low-Resource Neural Language Modeling\nB.S. in Mathematics & CS | UC Berkeley | 2012 - 2016 | Summa Cum Laude",
+  projects: "OpenEval Benchmark (Journal of ML Research, 2024) | Python, PyTorch | Standardized evaluation suite adopted by 40+ research groups.\nMultilingual Corpus Toolkit (ACL 2023) | NLP, Docker | Open-source pipeline for low-resource text alignment.",
+  certifications: "NSF CAREER Award Finalist | National Science Foundation | 2024\nAWS Machine Learning Specialty | Amazon Web Services | 2023",
+  _entries: {
+    experience: [
+      { title: "Assistant Professor of Computer Science", org: "Boston Tech University", dates: "2022 - Present", desc: "Leading NLP lab of 6 researchers; taught Graduate Machine Learning." },
+      { title: "Postdoctoral Research Fellow", org: "MIT CSAIL", dates: "2020 - 2022", desc: "Published 5 papers on efficient transformer architectures." }
+    ],
+    education: [
+      { title: "Ph.D. in Computer Science", org: "Stanford University", dates: "2016 - 2020", desc: "Dissertation: Low-Resource Neural Language Modeling" },
+      { title: "B.S. in Mathematics & CS", org: "UC Berkeley", dates: "2012 - 2016", desc: "Summa Cum Laude" }
+    ],
+    projects: [
+      { title: "OpenEval Benchmark (JMLR 2024)", org: "Python, PyTorch", dates: "2024", desc: "Standardized evaluation suite adopted by 40+ research groups." },
+      { title: "Multilingual Corpus Toolkit (ACL 2023)", org: "NLP, Docker", dates: "2023", desc: "Open-source pipeline for low-resource text alignment." }
+    ],
+    certifications: [
+      { title: "NSF CAREER Award Finalist", org: "National Science Foundation", dates: "2024", desc: "" },
+      { title: "AWS Machine Learning Specialty", org: "Amazon Web Services", dates: "2023", desc: "" }
+    ]
+  }
+};
 
 const SAMPLE_RESUME = {
   name: "Alex Rivera",
@@ -156,13 +191,14 @@ function renderResumeHTML(raw, overrideStyle) {
     return html ? `<div class="r-sec-title">${title}</div>${html}` : "";
   };
 
-  if (st.template === "canva-twocol") {
+  if (st.template === "canva-twocol" || st.template === "cv-research") {
     return `${header}<div class="r-twocol">
       <div class="r-side">${skillsHtml}${sec("Education", "education")}${sec("Certifications", "certifications")}</div>
-      <div class="r-main">${summary}${sec("Experience", "experience")}${sec("Projects", "projects")}</div>
+      <div class="r-main">${summary}${sec("Experience", "experience")}${sec(st.template === "cv-research" ? "Research & Publications" : "Projects", "projects")}</div>
     </div>`;
   }
-  return `${header}${summary}${sec("Experience", "experience")}${sec("Projects", "projects")}${skillsHtml}${sec("Education", "education")}${sec("Certifications", "certifications")}`;
+  const projLabel = st.template && st.template.startsWith("cv-") ? "Publications & Research" : "Projects";
+  return `${header}${summary}${sec("Experience", "experience")}${sec(projLabel, "projects")}${skillsHtml}${sec("Education", "education")}${sec("Certifications", "certifications")}`;
 }
 
 function applySheetClasses(el, style) {
@@ -174,14 +210,16 @@ function applySheetClasses(el, style) {
 /* --- Landing Page --- */
 function renderLandingSample(tplId) {
   const tpl = TEMPLATES.find(t => t.id === tplId) || TEMPLATES[0];
+  const sample = tpl.kind === "cv" ? SAMPLE_CV : SAMPLE_RESUME;
   const el = $("land-sample-canvas");
   el.style.setProperty("--accent", tpl.accent);
   el.className = `paper-mini font-${tpl.font} tpl-${tpl.id}`;
-  el.innerHTML = renderResumeHTML(SAMPLE_RESUME, { template: tpl.id, accent_color: tpl.accent, font: tpl.font });
+  el.innerHTML = renderResumeHTML(sample, { template: tpl.id, accent_color: tpl.accent, font: tpl.font });
 }
 
 function buildTemplateCardHTML(tpl, btnLabel = "Use Template") {
-  const thumbHtml = renderResumeHTML(SAMPLE_RESUME, { template: tpl.id, accent_color: tpl.accent, font: tpl.font });
+  const sample = tpl.kind === "cv" ? SAMPLE_CV : SAMPLE_RESUME;
+  const thumbHtml = renderResumeHTML(sample, { template: tpl.id, accent_color: tpl.accent, font: tpl.font });
   return `<div class="tpl-card" data-cat="${tpl.cat}">
     <div class="tpl-thumb"><div class="tpl-thumb-inner font-${tpl.font} tpl-${tpl.id}" style="--accent:${tpl.accent}">${thumbHtml}</div></div>
     <div class="tpl-meta">
@@ -214,15 +252,23 @@ function showTopScreen(name) {
 
 function showWorkspaceView(view) {
   $("view-templates").hidden = view !== "templates";
+  $("view-cv").hidden = view !== "cv";
+  $("view-ats").hidden = view !== "ats";
   $("view-dashboard").hidden = view !== "dashboard";
   $("view-editor").hidden = view !== "editor";
   document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("on", t.dataset.nav === view));
 }
 
-/* --- Templates Gallery --- */
+/* --- Templates Gallery & CV Gallery --- */
 function renderTemplatesGallery(cat = "all") {
-  const list = cat === "all" ? TEMPLATES : TEMPLATES.filter(t => t.cat === cat);
+  const resumeTemplates = TEMPLATES.filter(t => t.kind === "resume");
+  const list = cat === "all" ? resumeTemplates : resumeTemplates.filter(t => t.cat === cat);
   $("tpl-gallery").innerHTML = list.map(t => buildTemplateCardHTML(t, "Use Template")).join("");
+}
+
+function renderCVGallery() {
+  const cvTemplates = TEMPLATES.filter(t => t.kind === "cv");
+  $("cv-gallery").innerHTML = cvTemplates.map(t => buildTemplateCardHTML(t, "Use CV Template")).join("");
 }
 
 document.addEventListener("click", async e => {
@@ -241,12 +287,14 @@ $("tpl-filters").onclick = e => {
 };
 
 async function startWithTemplate(tpl) {
-  const base = normalizeResumeData(SAMPLE_RESUME);
+  const sample = tpl.kind === "cv" ? SAMPLE_CV : SAMPLE_RESUME;
+  const base = normalizeResumeData(sample);
   base._style = { template: tpl.id, accent_color: tpl.accent, font: tpl.font, spacing: "normal", page_size: "A4" };
+  const docLabel = tpl.kind === "cv" ? "CV" : "Resume";
   if (isGuest || $("app").hidden) {
     enterGuestWorkspace();
     rid = null;
-    $("title").value = `${tpl.name} Resume`;
+    $("title").value = `${tpl.name} ${docLabel}`;
     editorData = base;
     renderEditorForm();
     renderCanvas();
@@ -254,9 +302,9 @@ async function startWithTemplate(tpl) {
     showToast(`Started with ${tpl.name} template (Guest mode).`);
     return;
   }
-  const { id } = await api("/resumes", "POST", { title: `${tpl.name} Resume`, data: base });
+  const { id } = await api("/resumes", "POST", { title: `${tpl.name} ${docLabel}`, data: base });
   await openResume(id);
-  showToast(`Created resume using ${tpl.name}.`);
+  showToast(`Created ${docLabel.toLowerCase()} using ${tpl.name}.`);
 }
 
 /* --- Dashboard --- */
@@ -567,22 +615,51 @@ $("b-save").onclick = async () => {
 
 $("b-ed-back").onclick = () => showWorkspaceView("dashboard");
 
-/* --- ATS Analyzer --- */
+/* --- ATS Analyzer (Editor + Standalone ATS Screening Hub) --- */
+function renderATSResult(r, targetEl) {
+  const chips = (a, c) => a.map(x => `<span class="chip ${c}">${esc(x)}</span>`).join("") || "<em>None</em>";
+  targetEl.innerHTML = `<div class="score"><b>${r.score}%</b><div class="bar"><i style="width:${r.score}%"></i></div></div>
+    <p>Skill coverage ${r.coverage}% · Text similarity ${r.similarity}%</p>
+    <h2>Matched skills</h2>${chips(r.matched, "")}<h2>Missing skills</h2>${chips(r.missing, "miss")}
+    <h2>Suggestions</h2>${r.suggestions.map(s => `<p>• ${esc(s)}</p>`).join("")}`;
+}
+
 $("b-an").onclick = async () => {
-  if (isGuest || !rid) {
-    if (!isGuest && !rid) await $("b-save").onclick();
-    if (isGuest) return alert("Please sign in to run server-side ATS analysis.");
-  }
   try {
     syncFlatStrings();
-    const r = await api(`/resumes/${rid}/analyze`, "POST", { data: editorData, job_title: $("jt").value, job_description: $("jd").value });
-    const chips = (a, c) => a.map(x => `<span class="chip ${c}">${esc(x)}</span>`).join("") || "<em>None</em>";
-    $("result").innerHTML = `<div class="score"><b>${r.score}%</b><div class="bar"><i style="width:${r.score}%"></i></div></div>
-      <p>Skill coverage ${r.coverage}% · Text similarity ${r.similarity}%</p>
-      <h2>Matched skills</h2>${chips(r.matched, "")}<h2>Missing skills</h2>${chips(r.missing, "miss")}
-      <h2>Suggestions</h2>${r.suggestions.map(s => `<p>• ${esc(s)}</p>`).join("")}`;
+    const endpoint = (!isGuest && rid) ? `/resumes/${rid}/analyze` : "/analyze";
+    const r = await api(endpoint, "POST", { data: editorData, job_title: $("jt").value, job_description: $("jd").value });
+    renderATSResult(r, $("result"));
   } catch (e) {
     $("result").innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  }
+};
+
+$("ats-source").onchange = () => {
+  $("ats-paste-wrap").hidden = $("ats-source").value !== "paste";
+};
+
+$("b-ats-run").onclick = async () => {
+  const out = $("ats-hub-result");
+  try {
+    let payloadData;
+    if ($("ats-source").value === "paste") {
+      const raw = $("ats-raw-text").value.trim();
+      if (raw.length < 20) throw new Error("Paste your resume or CV content first (at least 20 characters).");
+      payloadData = { objective: raw, experience: raw, skills: raw };
+    } else {
+      syncFlatStrings();
+      const hasContent = editorData.objective || editorData.experience || editorData.skills || editorData.projects;
+      payloadData = hasContent ? editorData : ($("ats-doc-type").value === "cv" ? SAMPLE_CV : SAMPLE_RESUME);
+    }
+    const r = await api("/analyze", "POST", {
+      data: payloadData,
+      job_title: $("ats-jt").value,
+      job_description: $("ats-jd").value
+    });
+    renderATSResult(r, out);
+  } catch (e) {
+    out.innerHTML = `<p class="err">${esc(e.message)}</p>`;
   }
 };
 
@@ -682,6 +759,7 @@ function enterGuestWorkspace() {
   $("b-guest-auth").hidden = false;
   $("b-out").hidden = true;
   renderTemplatesGallery("all");
+  renderCVGallery();
   loadDashboard();
 }
 
@@ -718,6 +796,7 @@ async function enter(name, welcomeMsg = "") {
   $("b-out").hidden = false;
   showToast(welcomeMsg);
   renderTemplatesGallery("all");
+  renderCVGallery();
   showWorkspaceView("templates");
   await loadDashboard();
 }
@@ -763,10 +842,16 @@ $("b-brand-home").onclick = () => showWorkspaceView("templates");
 document.querySelectorAll(".nav-tab").forEach(tab => {
   tab.onclick = () => {
     const v = tab.dataset.nav;
-    if (v === "editor" && !rid && !isGuest) {
-      if (resumesCache.length) return openResume(resumesCache[0].id);
-      return showWorkspaceView("templates");
+    if (v === "editor") {
+      if (!rid && !isGuest && resumesCache.length) return openResume(resumesCache[0].id);
+      if (!$("accordion-sections").innerHTML.trim()) {
+        editorData = normalizeResumeData(SAMPLE_RESUME);
+        $("title").value = $("title").value || "My Resume";
+        renderEditorForm();
+        renderCanvas();
+      }
     }
+    if (v === "cv") renderCVGallery();
     if (v === "dashboard") loadDashboard();
     showWorkspaceView(v);
   };

@@ -741,6 +741,18 @@ def get_public_resume(token):
     )
 
 
+@app.post("/api/analyze")
+def analyze_guest_or_standalone():
+    j = request.get_json(silent=True) or {}
+    jd = str(j.get("job_description") or "").strip()
+    if len(jd) < 20:
+        return jsonify(error="Paste the job description first (at least 20 characters)."), 400
+    payload_data = j.get("data")
+    if not isinstance(payload_data, dict):
+        return jsonify(error="Resume or CV data is required."), 400
+    return jsonify(analyze(payload_data, jd))
+
+
 @app.post("/api/resumes/<int:rid>/analyze")
 @login_required
 def run_analysis(rid):

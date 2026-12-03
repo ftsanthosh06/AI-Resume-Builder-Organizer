@@ -14,7 +14,7 @@ SKILL_LIST = sorted(set(MULTI + [s for s in SKILLS.split() if s not in
 
 
 def resume_text(d):
-    keys = ["objective", "education", "skills", "projects", "experience", "certifications"]
+    keys = ["objective", "education", "skills", "projects", "experience", "certifications", "publications", "teaching", "awards"]
     return "\n".join(str(d.get(k, "")) for k in keys)
 
 

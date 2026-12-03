@@ -13,7 +13,7 @@
       <div class="brand">ResumeForge</div>
       <div class="land-links">
         <a href="#land-templates">Templates</a>
-        <a href="#land-features">Features</a>
+        <a href="#land-features">CV &amp; ATS</a>
         <button id="b-land-login" class="ghost">Log in</button>
         <button id="b-land-start">Start Building Free</button>
       </div>
@@ -21,33 +21,33 @@
 
     <div class="hero">
       <div class="hero-copy">
-        <span class="pill-badge">WPS Office · KickResume · Canva-Inspired Templates</span>
-        <h1>Build a standout, ATS-ready resume in minutes.</h1>
-        <p class="lead">Choose from executive, modern, and two-column templates, customize colors and typography in real time, check your ATS match score, and export print-ready PDFs—no sign-up required to start.</p>
+        <span class="pill-badge">Modern · Executive · Academic CV · ATS-Ready Templates</span>
+        <h1>Build a standout, ATS-ready resume &amp; CV in minutes.</h1>
+        <p class="lead">Choose from executive, modern, two-column, and Curriculum Vitae (CV) templates, customize colors and typography in real time, run ATS screening, and export print-ready PDFs—no sign-up required to start.</p>
         <div class="hero-cta">
           <button id="b-hero-start" class="btn-lg">Start Building Free</button>
           <button id="b-hero-auth" class="ghost btn-lg">Sign in / Create account</button>
         </div>
         <div class="hero-stats">
-          <span>6+ Pro Templates</span>
+          <span>9+ Resume &amp; CV Templates</span>
+          <span>Free Guest ATS Screening</span>
           <span>A4 &amp; US Letter PDF</span>
-          <span>Live ATS Analyzer</span>
         </div>
       </div>
       <div class="hero-preview-wrap">
         <div class="sample-switcher">
           <span>Interactive Preview:</span>
-          <button class="chip-btn on" data-sample-tpl="wps-executive">WPS Executive</button>
-          <button class="chip-btn" data-sample-tpl="kickresume-modern">KickResume</button>
-          <button class="chip-btn" data-sample-tpl="canva-twocol">Canva 2-Col</button>
-          <button class="chip-btn" data-sample-tpl="ats-classic">ATS Classic</button>
+          <button class="chip-btn on" data-sample-tpl="wps-executive">Executive</button>
+          <button class="chip-btn" data-sample-tpl="kickresume-modern">Modern Banner</button>
+          <button class="chip-btn" data-sample-tpl="canva-twocol">Two-Column</button>
+          <button class="chip-btn" data-sample-tpl="cv-academic">Academic CV</button>
         </div>
         <div id="land-sample-canvas" class="paper-mini"></div>
       </div>
     </div>
 
     <div id="land-templates" class="land-section">
-      <h2>Templates inspired by top resume tools</h2>
+      <h2>Professional Resume &amp; CV Templates</h2>
       <p class="sub">Switch layouts anytime without re-typing your content.</p>
       <div id="land-tpl-grid" class="tpl-grid"></div>
     </div>
@@ -105,6 +105,8 @@
       <strong class="brand-sm" id="b-brand-home">ResumeForge</strong>
       <nav class="app-nav">
         <button class="nav-tab on" data-nav="templates">Templates</button>
+        <button class="nav-tab" data-nav="cv">Curriculum Vitae (CV)</button>
+        <button class="nav-tab" data-nav="ats">ATS Screening</button>
         <button class="nav-tab" data-nav="dashboard">My Resumes</button>
         <button class="nav-tab" data-nav="editor">Editor</button>
       </nav>
@@ -119,17 +121,65 @@
       <div class="view-head">
         <div>
           <h2>Resume Templates</h2>
-          <p class="sub">Pick a template inspired by WPS Office, KickResume, Canva, or classic ATS layouts to start building.</p>
+          <p class="sub">Pick an executive, modern, two-column, or ATS-friendly layout to start building.</p>
         </div>
         <div class="filter-bar" id="tpl-filters">
           <button class="chip-btn on" data-cat="all">All</button>
-          <button class="chip-btn" data-cat="wps">WPS Office</button>
-          <button class="chip-btn" data-cat="kickresume">KickResume</button>
-          <button class="chip-btn" data-cat="canva">Canva</button>
+          <button class="chip-btn" data-cat="corporate">Corporate</button>
+          <button class="chip-btn" data-cat="modern">Modern</button>
+          <button class="chip-btn" data-cat="twocol">Two-Column</button>
           <button class="chip-btn" data-cat="ats">ATS-Friendly</button>
         </div>
       </div>
       <div id="tpl-gallery" class="tpl-grid"></div>
+    </section>
+
+    <!-- View: Curriculum Vitae (CV) Templates -->
+    <section id="view-cv" class="workspace-view" hidden>
+      <div class="view-head">
+        <div>
+          <h2>Curriculum Vitae (CV) Templates</h2>
+          <p class="sub">Comprehensive CV layouts for academic, research, and executive careers—with full ATS optimization.</p>
+        </div>
+      </div>
+      <div id="cv-gallery" class="tpl-grid"></div>
+    </section>
+
+    <!-- View: ATS Screening (Resume & CV, Guest + Logged-in) -->
+    <section id="view-ats" class="workspace-view" hidden>
+      <div class="view-head">
+        <div>
+          <h2>ATS Screening &amp; Optimizer</h2>
+          <p class="sub">Screen your Resume or Curriculum Vitae (CV) against any job description—available in both Guest Mode and signed-in accounts.</p>
+        </div>
+      </div>
+      <div class="ats-hub-grid">
+        <div class="feat-card">
+          <label for="ats-doc-type">Document Type</label>
+          <select id="ats-doc-type">
+            <option value="resume">Resume</option>
+            <option value="cv">Curriculum Vitae (CV)</option>
+          </select>
+          <label for="ats-source">Source Content</label>
+          <select id="ats-source">
+            <option value="editor">Use Current Editor Resume / CV</option>
+            <option value="paste">Paste Resume / CV Text</option>
+          </select>
+          <div id="ats-paste-wrap" hidden>
+            <label for="ats-raw-text">Paste Resume or CV Content</label>
+            <textarea id="ats-raw-text" rows="6" placeholder="Paste your resume or CV text here..."></textarea>
+          </div>
+          <label for="ats-jt">Target Job Title</label>
+          <input id="ats-jt" placeholder="e.g. Senior Software Engineer / Research Fellow">
+          <label for="ats-jd">Job Description</label>
+          <textarea id="ats-jd" rows="6" placeholder="Paste the full job description or requirements..."></textarea>
+          <button id="b-ats-run">Run ATS Screening</button>
+        </div>
+        <div class="feat-card">
+          <h3>Screening Results</h3>
+          <div id="ats-hub-result"><p class="sub">Run ATS screening to see your match score, matched skills, missing keywords, and optimization tips.</p></div>
+        </div>
+      </div>
     </section>
 
     <!-- View: User Dashboard -->
@@ -234,9 +284,9 @@
         <label>Accent Color</label>
         <div class="swatch-row" id="swatch-row">
           <button class="swatch" data-color="#0f3d42" style="background:#0f3d42" title="Deep Teal"></button>
-          <button class="swatch" data-color="#1e40af" style="background:#1e40af" title="WPS Royal Blue"></button>
-          <button class="swatch" data-color="#7c3aed" style="background:#7c3aed" title="Canva Violet"></button>
-          <button class="swatch" data-color="#be123c" style="background:#be123c" title="KickResume Crimson"></button>
+          <button class="swatch" data-color="#1e40af" style="background:#1e40af" title="Royal Blue"></button>
+          <button class="swatch" data-color="#7c3aed" style="background:#7c3aed" title="Violet"></button>
+          <button class="swatch" data-color="#be123c" style="background:#be123c" title="Crimson"></button>
           <button class="swatch" data-color="#047857" style="background:#047857" title="Emerald"></button>
           <button class="swatch" data-color="#1f2937" style="background:#1f2937" title="Classic Slate"></button>
           <input id="s-color" type="color" value="#0f3d42" title="Custom color">
