@@ -1,78 +1,822 @@
 const $ = id => document.getElementById(id);
-const FIELDS = [["name","Full name"],["email","Email"],["phone","Phone"],["location","Location"],["links","Links (GitHub, LinkedIn)"]];
-const AREAS = [["objective","Career objective",3],["education","Education (one per line)",3],["skills","Skills (comma separated)",2],
-  ["projects","Projects (one per line: Title - what you built and used)",5],["experience","Experience / internships (one per line)",3],
-  ["certifications","Certifications (one per line)",2]];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const TEMPLATES = [
+  { id: "wps-executive", name: "WPS Executive", badge: "WPS Office Style", cat: "wps", accent: "#1e40af", font: "sans", desc: "Corporate top-bar header with crisp section dividers." },
+  { id: "kickresume-modern", name: "KickResume Modern", badge: "KickResume Style", cat: "kickresume", accent: "#be123c", font: "sans", desc: "Bold full-bleed header banner with modern skill pills." },
+  { id: "canva-twocol", name: "Canva Two-Column", badge: "Canva Style", cat: "canva", accent: "#7c3aed", font: "sans", desc: "Two-column layout with tinted sidebar for skills & info." },
+  { id: "ats-classic", name: "ATS Classic", badge: "ATS-Friendly", cat: "ats", accent: "#1f2937", font: "serif", desc: "Traditional centered serif layout built for ATS parsers." },
+  { id: "minimal-mono", name: "Minimalist Mono", badge: "WPS Office Style", cat: "wps", accent: "#0f3d42", font: "mono", desc: "Clean whitespace-driven layout with subtle uppercase labels." },
+  { id: "tech-compact", name: "Tech Compact", badge: "KickResume Style", cat: "kickresume", accent: "#047857", font: "sans", desc: "High-density engineering layout with split header." }
+];
+
+const SAMPLE_RESUME = {
+  name: "Alex Rivera",
+  email: "alex.rivera@example.com",
+  phone: "+1 (555) 234-8910",
+  location: "Austin, TX",
+  links: "github.com/arivera | linkedin.com/in/arivera",
+  objective: "Full-Stack Software Engineer with 4+ years of experience building scalable web applications, REST APIs, and intuitive user interfaces.",
+  skills: "Python, Flask, JavaScript, TypeScript, React, PostgreSQL, Docker, AWS, Git",
+  experience: "Senior Software Engineer | CloudScale Inc. | 2023 - Present | Led migration to microservices reducing API latency by 38%.\nSoftware Engineer | FinPulse | 2021 - 2023 | Built React + Flask analytics dashboards for 50k+ monthly users.",
+  education: "B.S. in Computer Science | University of Texas | 2017 - 2021 | GPA 3.85, Dean's List",
+  projects: "ResumeForge | Python, Flask, Vanilla JS | Built an ATS resume analyzer and multi-template PDF builder.\nTaskFlow | React, PostgreSQL | Real-time kanban board with drag-and-drop workflows.",
+  certifications: "AWS Certified Developer – Associate | Amazon Web Services | 2023",
+  _entries: {
+    experience: [
+      { title: "Senior Software Engineer", org: "CloudScale Inc.", dates: "2023 - Present", desc: "Led migration to microservices reducing API latency by 38%." },
+      { title: "Software Engineer", org: "FinPulse", dates: "2021 - 2023", desc: "Built React + Flask analytics dashboards for 50k+ monthly users." }
+    ],
+    education: [
+      { title: "B.S. in Computer Science", org: "University of Texas", dates: "2017 - 2021", desc: "GPA 3.85, Dean's List" }
+    ],
+    projects: [
+      { title: "ResumeForge", org: "Python, Flask, Vanilla JS", dates: "2025", desc: "Built an ATS resume analyzer and multi-template PDF builder." },
+      { title: "TaskFlow", org: "React, PostgreSQL", dates: "2024", desc: "Real-time kanban board with drag-and-drop workflows." }
+    ],
+    certifications: [
+      { title: "AWS Certified Developer – Associate", org: "Amazon Web Services", dates: "2023", desc: "" }
+    ]
+  }
+};
+
+const DEFAULT_STYLE = { template: "wps-executive", accent_color: "#0f3d42", font: "sans", spacing: "normal", page_size: "A4" };
+const ENTRY_SECTIONS = [
+  { key: "experience", label: "Experience", tPh: "Role / Job Title", oPh: "Company", dPh: "2023 - Present", descPh: "Key achievements & metrics" },
+  { key: "education", label: "Education", tPh: "Degree / Program", oPh: "University / School", dPh: "2020 - 2024", descPh: "GPA, honors, coursework" },
+  { key: "projects", label: "Projects", tPh: "Project Name", oPh: "Tech Stack", dPh: "2025", descPh: "What you built & impact" },
+  { key: "certifications", label: "Certifications", tPh: "Certificate Title", oPh: "Issuing Organization", dPh: "2024", descPh: "Credential ID or notes" }
+];
+
+let isGuest = false;
+let currentUser = "";
 let rid = null;
+let resumesCache = [];
+let dashViewMode = "grid";
+let zoomLevel = 0.9;
+let dragState = null;
+
+let editorData = {
+  name: "", email: "", phone: "", location: "", links: "", objective: "", skills: "",
+  experience: "", education: "", projects: "", certifications: "",
+  _entries: { experience: [], education: [], projects: [], certifications: [] },
+  _style: { ...DEFAULT_STYLE }
+};
 
 async function api(path, method = "GET", body) {
-  const r = await fetch("/api" + path, {method, headers: {"Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  const r = await fetch("/api" + path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body !== undefined ? JSON.stringify(body) : undefined
+  });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Something went wrong.");
   return j;
 }
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-$("form").innerHTML = FIELDS.map(([k,l]) => `<label for="f-${k}">${l}</label><input id="f-${k}">`).join("") +
-  AREAS.map(([k,l,n]) => `<label for="f-${k}">${l}</label><textarea id="f-${k}" rows="${n}"></textarea>`).join("");
-const keys = [...FIELDS, ...AREAS].map(f => f[0]);
-const getData = () => Object.fromEntries(keys.map(k => [k, $("f-" + k).value]));
-const setData = d => keys.forEach(k => $("f-" + k).value = (d && d[k]) || "");
+let toastTimer = null;
+function showToast(msg) {
+  const el = $("app-toast");
+  if (!msg) { el.hidden = true; el.textContent = ""; return; }
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 5000);
+}
 
-function preview() {
-  const d = getData();
-  const sec = (t, k, list) => d[k].trim() ? `<h3>${t}</h3>` + (list ? d[k].split("\n").filter(x => x.trim()).map(x => `<p>• ${esc(x)}</p>`).join("") : `<p>${esc(d[k])}</p>`) : "";
-  $("preview").innerHTML = `<h2>${esc(d.name) || "Your name"}</h2><p class="c">${["email","phone","location","links"].map(k => esc(d[k])).filter(Boolean).join(" | ")}</p>` +
-    sec("Objective","objective") + sec("Education","education",1) + sec("Skills","skills") + sec("Projects","projects",1) + sec("Experience","experience",1) + sec("Certifications","certifications",1);
+function parseLinesToEntries(text) {
+  if (!text || !String(text).trim()) return [];
+  return String(text).split("\n").filter(l => l.trim()).map(line => {
+    const parts = line.split("|").map(p => p.trim());
+    if (parts.length >= 3) {
+      return { title: parts[0], org: parts[1], dates: parts[2], desc: parts.slice(3).join(" | ") };
+    }
+    const dash = line.split(" - ");
+    if (dash.length >= 2) {
+      return { title: dash[0].trim(), org: "", dates: "", desc: dash.slice(1).join(" - ").trim() };
+    }
+    return { title: line.trim(), org: "", dates: "", desc: "" };
+  });
 }
-document.addEventListener("input", e => { if (e.target.id.startsWith("f-")) preview(); });
 
-async function loadList() {
-  const rows = await api("/resumes");
-  $("list").innerHTML = rows.map(r => `<li data-id="${r.id}" class="${r.id === rid ? "on" : ""}">${esc(r.title)}</li>`).join("") || "<li>No resumes yet. Create one.</li>";
+function entriesToText(entries) {
+  return (entries || [])
+    .filter(e => e.title || e.org || e.dates || e.desc)
+    .map(e => [e.title, e.org, e.dates, e.desc].filter(Boolean).join(" | "))
+    .join("\n");
 }
-$("list").onclick = async e => { const id = e.target.dataset.id; if (id) openResume(+id); };
-async function openResume(id) {
-  const r = await api("/resumes/" + id);
-  rid = id; $("title").value = r.title; setData(r.data); preview(); $("result").innerHTML = ""; loadList();
+
+function normalizeResumeData(raw) {
+  const d = raw && typeof raw === "object" ? raw : {};
+  const style = { ...DEFAULT_STYLE, ...(d._style || {}) };
+  const entries = {};
+  ENTRY_SECTIONS.forEach(s => {
+    if (d._entries && Array.isArray(d._entries[s.key])) {
+      entries[s.key] = d._entries[s.key].map(e => ({
+        title: e.title || "", org: e.org || "", dates: e.dates || "", desc: e.desc || ""
+      }));
+    } else {
+      entries[s.key] = parseLinesToEntries(d[s.key]);
+    }
+  });
+  return {
+    name: d.name || "", email: d.email || "", phone: d.phone || "",
+    location: d.location || "", links: d.links || "",
+    objective: d.objective || "", skills: d.skills || "",
+    experience: d.experience || entriesToText(entries.experience),
+    education: d.education || entriesToText(entries.education),
+    projects: d.projects || entriesToText(entries.projects),
+    certifications: d.certifications || entriesToText(entries.certifications),
+    _entries: entries,
+    _style: style
+  };
 }
+
+function renderEntriesHTML(entries) {
+  return (entries || []).filter(e => e.title || e.org || e.dates || e.desc).map(e => `
+    <div class="r-entry">
+      <div class="r-entry-head"><span>${esc(e.title)}</span><span>${esc(e.dates)}</span></div>
+      ${e.org ? `<div class="r-entry-sub">${esc(e.org)}</div>` : ""}
+      ${e.desc ? `<div class="r-entry-desc">${esc(e.desc)}</div>` : ""}
+    </div>
+  `).join("");
+}
+
+function renderResumeHTML(raw, overrideStyle) {
+  const d = normalizeResumeData(raw);
+  const st = { ...d._style, ...(overrideStyle || {}) };
+  const contact = [d.email, d.phone, d.location, d.links].filter(Boolean).map(esc).join(" · ");
+  const header = `<div class="r-header-box"><h2 class="r-name">${esc(d.name) || "Your Name"}</h2>${contact ? `<p class="r-contact">${contact}</p>` : ""}</div>`;
+  const summary = d.objective.trim() ? `<div class="r-sec-title">Summary</div><p>${esc(d.objective)}</p>` : "";
+  const skillList = d.skills.split(",").map(s => s.trim()).filter(Boolean);
+  const skillsHtml = skillList.length ? `<div class="r-sec-title">Skills</div><div class="r-skills">${skillList.map(s => `<span class="r-pill">${esc(s)}</span>`).join("")}</div>` : "";
+
+  const sec = (title, key) => {
+    const html = renderEntriesHTML(d._entries[key]);
+    return html ? `<div class="r-sec-title">${title}</div>${html}` : "";
+  };
+
+  if (st.template === "canva-twocol") {
+    return `${header}<div class="r-twocol">
+      <div class="r-side">${skillsHtml}${sec("Education", "education")}${sec("Certifications", "certifications")}</div>
+      <div class="r-main">${summary}${sec("Experience", "experience")}${sec("Projects", "projects")}</div>
+    </div>`;
+  }
+  return `${header}${summary}${sec("Experience", "experience")}${sec("Projects", "projects")}${skillsHtml}${sec("Education", "education")}${sec("Certifications", "certifications")}`;
+}
+
+function applySheetClasses(el, style) {
+  const st = { ...DEFAULT_STYLE, ...(style || {}) };
+  el.style.setProperty("--accent", st.accent_color || "#0f3d42");
+  el.className = `resume-sheet page-${(st.page_size || "A4").toLowerCase()} font-${st.font || "sans"} space-${st.spacing || "normal"} tpl-${st.template || "wps-executive"}`;
+}
+
+/* --- Landing Page --- */
+function renderLandingSample(tplId) {
+  const tpl = TEMPLATES.find(t => t.id === tplId) || TEMPLATES[0];
+  const el = $("land-sample-canvas");
+  el.style.setProperty("--accent", tpl.accent);
+  el.className = `paper-mini font-${tpl.font} tpl-${tpl.id}`;
+  el.innerHTML = renderResumeHTML(SAMPLE_RESUME, { template: tpl.id, accent_color: tpl.accent, font: tpl.font });
+}
+
+function buildTemplateCardHTML(tpl, btnLabel = "Use Template") {
+  const thumbHtml = renderResumeHTML(SAMPLE_RESUME, { template: tpl.id, accent_color: tpl.accent, font: tpl.font });
+  return `<div class="tpl-card" data-cat="${tpl.cat}">
+    <div class="tpl-thumb"><div class="tpl-thumb-inner font-${tpl.font} tpl-${tpl.id}" style="--accent:${tpl.accent}">${thumbHtml}</div></div>
+    <div class="tpl-meta">
+      <div class="tpl-meta-top"><h3>${esc(tpl.name)}</h3><span class="badge">${esc(tpl.badge)}</span></div>
+      <p>${esc(tpl.desc)}</p>
+      <button class="use-tpl-btn" data-tpl="${tpl.id}">${btnLabel}</button>
+    </div>
+  </div>`;
+}
+
+function initLanding() {
+  renderLandingSample("wps-executive");
+  $("land-tpl-grid").innerHTML = TEMPLATES.slice(0, 4).map(t => buildTemplateCardHTML(t, "Try Template")).join("");
+  document.querySelectorAll("[data-sample-tpl]").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll("[data-sample-tpl]").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      renderLandingSample(btn.dataset.sampleTpl);
+    };
+  });
+}
+
+/* --- Screen Switching --- */
+function showTopScreen(name) {
+  $("landing").hidden = name !== "landing";
+  $("auth").hidden = name !== "auth";
+  $("app").hidden = name !== "app";
+  $("public-view").hidden = name !== "public";
+}
+
+function showWorkspaceView(view) {
+  $("view-templates").hidden = view !== "templates";
+  $("view-dashboard").hidden = view !== "dashboard";
+  $("view-editor").hidden = view !== "editor";
+  document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("on", t.dataset.nav === view));
+}
+
+/* --- Templates Gallery --- */
+function renderTemplatesGallery(cat = "all") {
+  const list = cat === "all" ? TEMPLATES : TEMPLATES.filter(t => t.cat === cat);
+  $("tpl-gallery").innerHTML = list.map(t => buildTemplateCardHTML(t, "Use Template")).join("");
+}
+
+document.addEventListener("click", async e => {
+  const tplBtn = e.target.closest(".use-tpl-btn");
+  if (!tplBtn) return;
+  const tpl = TEMPLATES.find(t => t.id === tplBtn.dataset.tpl) || TEMPLATES[0];
+  await startWithTemplate(tpl);
+});
+
+$("tpl-filters").onclick = e => {
+  const btn = e.target.closest("[data-cat]");
+  if (!btn) return;
+  $("tpl-filters").querySelectorAll("[data-cat]").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+  renderTemplatesGallery(btn.dataset.cat);
+};
+
+async function startWithTemplate(tpl) {
+  const base = normalizeResumeData(SAMPLE_RESUME);
+  base._style = { template: tpl.id, accent_color: tpl.accent, font: tpl.font, spacing: "normal", page_size: "A4" };
+  if (isGuest || $("app").hidden) {
+    enterGuestWorkspace();
+    rid = null;
+    $("title").value = `${tpl.name} Resume`;
+    editorData = base;
+    renderEditorForm();
+    renderCanvas();
+    showWorkspaceView("editor");
+    showToast(`Started with ${tpl.name} template (Guest mode).`);
+    return;
+  }
+  const { id } = await api("/resumes", "POST", { title: `${tpl.name} Resume`, data: base });
+  await openResume(id);
+  showToast(`Created resume using ${tpl.name}.`);
+}
+
+/* --- Dashboard --- */
+async function loadDashboard() {
+  if (isGuest) {
+    $("dash-cards").innerHTML = `<div class="feat-card"><p>Sign in or create an account to save multiple resumes to your cloud dashboard, export PDFs, and share public links.</p><button onclick="openAuth()">Sign in / Create account</button></div>`;
+    return;
+  }
+  resumesCache = await api("/resumes");
+  renderDashboard();
+}
+
+function renderDashboard() {
+  const container = $("dash-cards");
+  container.className = dashViewMode === "list" ? "dash-list" : "dash-grid";
+  if (!resumesCache.length) {
+    container.innerHTML = `<div class="feat-card"><h3>No saved resumes yet</h3><p class="sub">Pick a template to create your first resume.</p><button id="b-dash-pick">Browse Templates</button></div>`;
+    const b = $("b-dash-pick");
+    if (b) b.onclick = () => showWorkspaceView("templates");
+    return;
+  }
+  container.innerHTML = resumesCache.map(r => {
+    const tpl = TEMPLATES.find(t => t.id === r.template) || TEMPLATES[0];
+    const thumbHtml = renderResumeHTML({ ...SAMPLE_RESUME, name: r.name || r.title }, { template: tpl.id, accent_color: r.accent_color || tpl.accent, font: tpl.font });
+    return `<div class="dash-card" data-id="${r.id}">
+      <div class="tpl-thumb"><div class="tpl-thumb-inner font-${tpl.font} tpl-${tpl.id}" style="--accent:${esc(r.accent_color || tpl.accent)}">${thumbHtml}</div></div>
+      <div class="dash-body">
+        <div>
+          <p class="dash-title">${esc(r.title)}</p>
+          <div class="dash-sub">${esc(tpl.name)} · Updated ${esc(r.updated_at)} ${r.is_public ? '<span class="badge pub">Public</span>' : ""}</div>
+        </div>
+        <div class="dash-actions">
+          <button class="btn-sm" data-act="edit">Edit</button>
+          <button class="ghost btn-sm" data-act="dup">Duplicate</button>
+          <button class="ghost btn-sm" data-act="ren">Rename</button>
+          <button class="ghost btn-sm" data-act="pdf">PDF</button>
+          <button class="ghost btn-sm" data-act="share">Share</button>
+          <button class="ghost btn-sm danger" data-act="del">Delete</button>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("dash-cards").onclick = async e => {
+  const actBtn = e.target.closest("[data-act]");
+  if (!actBtn) return;
+  const card = actBtn.closest(".dash-card");
+  const id = +card.dataset.id;
+  const act = actBtn.dataset.act;
+  if (act === "edit") return openResume(id);
+  if (act === "dup") {
+    await api(`/resumes/${id}/duplicate`, "POST");
+    showToast("Resume duplicated.");
+    return loadDashboard();
+  }
+  if (act === "ren") {
+    const cur = resumesCache.find(x => x.id === id);
+    const next = prompt("Enter new resume title:", cur ? cur.title : "");
+    if (!next || !next.trim()) return;
+    const full = await api(`/resumes/${id}`);
+    await api(`/resumes/${id}`, "PUT", { title: next.trim(), data: full.data });
+    showToast("Resume renamed.");
+    return loadDashboard();
+  }
+  if (act === "pdf") {
+    location.href = `/api/resumes/${id}/pdf`;
+    return;
+  }
+  if (act === "share") {
+    await openShareModalFor(id);
+    return;
+  }
+  if (act === "del") {
+    if (!confirm("Delete this resume? This cannot be undone.")) return;
+    await api(`/resumes/${id}`, "DELETE");
+    if (rid === id) rid = null;
+    showToast("Resume deleted.");
+    return loadDashboard();
+  }
+};
+
+$("b-dash-grid").onclick = () => {
+  dashViewMode = "grid";
+  $("b-dash-grid").classList.add("on-toggle");
+  $("b-dash-list").classList.remove("on-toggle");
+  renderDashboard();
+};
+$("b-dash-list").onclick = () => {
+  dashViewMode = "list";
+  $("b-dash-list").classList.add("on-toggle");
+  $("b-dash-grid").classList.remove("on-toggle");
+  renderDashboard();
+};
 $("b-new").onclick = async () => {
-  const {id} = await api("/resumes", "POST", {title: "New resume", data: {}});
+  if (isGuest) return showWorkspaceView("templates");
+  const { id } = await api("/resumes", "POST", { title: "Untitled Resume", data: normalizeResumeData({}) });
   await openResume(id);
 };
-$("b-save").onclick = async () => {
-  if (!rid) return alert("Create a resume first.");
-  await api("/resumes/" + rid, "PUT", {title: $("title").value, data: getData()});
-  loadList(); $("b-save").textContent = "Saved"; setTimeout(() => $("b-save").textContent = "Save", 1200);
-};
-$("b-pdf").onclick = async () => { if (!rid) return; await $("b-save").onclick(); location.href = `/api/resumes/${rid}/pdf`; };
 
+/* --- Split-Screen Editor --- */
+function syncFlatStrings() {
+  ENTRY_SECTIONS.forEach(s => {
+    editorData[s.key] = entriesToText(editorData._entries[s.key]);
+  });
+}
+
+function renderEditorForm() {
+  const contactFields = [
+    ["name", "Full name", "text"],
+    ["email", "Email", "email"],
+    ["phone", "Phone", "text"],
+    ["location", "Location", "text"],
+    ["links", "Links (GitHub, LinkedIn, Portfolio)", "text"]
+  ];
+  const contactHtml = `<details class="acc-item" open>
+    <summary>Contact Info</summary>
+    <div class="acc-body">
+      ${contactFields.map(([k, l, t]) => `<label for="f-${k}">${l}</label><input id="f-${k}" type="${t}" value="${esc(editorData[k])}">`).join("")}
+    </div>
+  </details>`;
+
+  const summaryHtml = `<details class="acc-item" open>
+    <summary>Summary</summary>
+    <div class="acc-body">
+      <label for="f-objective">Career Objective / Summary</label>
+      <textarea id="f-objective" rows="3">${esc(editorData.objective)}</textarea>
+    </div>
+  </details>`;
+
+  const skillsHtml = `<details class="acc-item">
+    <summary>Skills</summary>
+    <div class="acc-body">
+      <label for="f-skills">Skills (comma separated)</label>
+      <textarea id="f-skills" rows="2">${esc(editorData.skills)}</textarea>
+    </div>
+  </details>`;
+
+  const entrySectionsHtml = ENTRY_SECTIONS.map(sec => {
+    const items = editorData._entries[sec.key] || [];
+    const cardsHtml = items.map((item, idx) => `
+      <div class="entry-card" draggable="true" data-sec="${sec.key}" data-idx="${idx}">
+        <div class="entry-card-head">
+          <span class="drag-handle" title="Drag to reorder">⋮⋮ Entry ${idx + 1}</span>
+          <div class="entry-btns">
+            <button type="button" class="ghost btn-sm" data-move="up" data-sec="${sec.key}" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="ghost btn-sm" data-move="down" data-sec="${sec.key}" data-idx="${idx}" ${idx === items.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" class="ghost btn-sm danger" data-del-entry="${sec.key}" data-idx="${idx}">✕</button>
+          </div>
+        </div>
+        <div class="entry-grid">
+          <input placeholder="${sec.tPh}" data-efield="title" data-sec="${sec.key}" data-idx="${idx}" value="${esc(item.title)}">
+          <input placeholder="${sec.dPh}" data-efield="dates" data-sec="${sec.key}" data-idx="${idx}" value="${esc(item.dates)}">
+          <input class="full" placeholder="${sec.oPh}" data-efield="org" data-sec="${sec.key}" data-idx="${idx}" value="${esc(item.org)}">
+          <textarea class="full" rows="2" placeholder="${sec.descPh}" data-efield="desc" data-sec="${sec.key}" data-idx="${idx}">${esc(item.desc)}</textarea>
+        </div>
+      </div>
+    `).join("");
+
+    return `<details class="acc-item" ${sec.key === "experience" ? "open" : ""}>
+      <summary>${sec.label} (${items.length})</summary>
+      <div class="acc-body">
+        <div class="entry-list">${cardsHtml}</div>
+        <button type="button" class="ghost btn-sm" data-add-entry="${sec.key}">+ Add ${sec.label}</button>
+      </div>
+    </details>`;
+  }).join("");
+
+  $("accordion-sections").innerHTML = contactHtml + summaryHtml + entrySectionsHtml + skillsHtml;
+}
+
+$("accordion-sections").addEventListener("input", e => {
+  const id = e.target.id;
+  if (id && id.startsWith("f-")) {
+    const k = id.slice(2);
+    editorData[k] = e.target.value;
+    if (isGuest) saveGuestDraft();
+    renderCanvas();
+    return;
+  }
+  const ef = e.target.dataset.efield;
+  if (ef) {
+    const sec = e.target.dataset.sec;
+    const idx = +e.target.dataset.idx;
+    editorData._entries[sec][idx][ef] = e.target.value;
+    syncFlatStrings();
+    if (isGuest) saveGuestDraft();
+    renderCanvas();
+  }
+});
+
+$("accordion-sections").addEventListener("click", e => {
+  const addSec = e.target.dataset.addEntry;
+  if (addSec) {
+    editorData._entries[addSec].push({ title: "", org: "", dates: "", desc: "" });
+    syncFlatStrings();
+    renderEditorForm();
+    renderCanvas();
+    return;
+  }
+  const delSec = e.target.dataset.delEntry;
+  if (delSec) {
+    editorData._entries[delSec].splice(+e.target.dataset.idx, 1);
+    syncFlatStrings();
+    renderEditorForm();
+    renderCanvas();
+    return;
+  }
+  const dir = e.target.dataset.move;
+  if (dir) {
+    const sec = e.target.dataset.sec;
+    const idx = +e.target.dataset.idx;
+    const arr = editorData._entries[sec];
+    const swap = dir === "up" ? idx - 1 : idx + 1;
+    if (swap >= 0 && swap < arr.length) {
+      [arr[idx], arr[swap]] = [arr[swap], arr[idx]];
+      syncFlatStrings();
+      renderEditorForm();
+      renderCanvas();
+    }
+  }
+});
+
+$("accordion-sections").addEventListener("dragstart", e => {
+  const card = e.target.closest(".entry-card");
+  if (!card) return;
+  dragState = { sec: card.dataset.sec, idx: +card.dataset.idx };
+  card.classList.add("dragging");
+});
+$("accordion-sections").addEventListener("dragend", e => {
+  const card = e.target.closest(".entry-card");
+  if (card) card.classList.remove("dragging");
+  dragState = null;
+});
+$("accordion-sections").addEventListener("dragover", e => {
+  if (dragState) e.preventDefault();
+});
+$("accordion-sections").addEventListener("drop", e => {
+  const target = e.target.closest(".entry-card");
+  if (!target || !dragState || target.dataset.sec !== dragState.sec) return;
+  e.preventDefault();
+  const arr = editorData._entries[dragState.sec];
+  const toIdx = +target.dataset.idx;
+  const [moved] = arr.splice(dragState.idx, 1);
+  arr.splice(toIdx, 0, moved);
+  syncFlatStrings();
+  renderEditorForm();
+  renderCanvas();
+});
+
+function renderCanvas() {
+  const sheet = $("preview");
+  applySheetClasses(sheet, editorData._style);
+  sheet.innerHTML = renderResumeHTML(editorData);
+  $("c-pagesize").value = editorData._style.page_size || "A4";
+  $("s-pagesize").value = editorData._style.page_size || "A4";
+  $("s-font").value = editorData._style.font || "sans";
+  $("s-spacing").value = editorData._style.spacing || "normal";
+  $("s-color").value = editorData._style.accent_color || "#0f3d42";
+
+  const stage = $("canvas-stage");
+  stage.style.transform = `scale(${zoomLevel})`;
+  $("zoom-val").textContent = `${Math.round(zoomLevel * 100)}%`;
+
+  const pageBreak = $("page-break-line");
+  pageBreak.hidden = !$("c-pagebreak").checked;
+  const pageMm = (editorData._style.page_size || "A4") === "Letter" ? 279.4 : 297;
+  pageBreak.style.top = `${pageMm}mm`;
+}
+
+$("c-pagesize").onchange = e => {
+  editorData._style.page_size = e.target.value;
+  renderCanvas();
+};
+$("c-pagebreak").onchange = renderCanvas;
+$("b-zoom-in").onclick = () => { zoomLevel = Math.min(1.4, +(zoomLevel + 0.1).toFixed(2)); renderCanvas(); };
+$("b-zoom-out").onclick = () => { zoomLevel = Math.max(0.5, +(zoomLevel - 0.1).toFixed(2)); renderCanvas(); };
+$("b-zoom-fit").onclick = () => { zoomLevel = 0.9; renderCanvas(); };
+
+async function openResume(id) {
+  const r = await api("/resumes/" + id);
+  rid = id;
+  $("title").value = r.title;
+  editorData = normalizeResumeData(r.data);
+  $("result").innerHTML = "";
+  renderEditorForm();
+  renderCanvas();
+  showWorkspaceView("editor");
+}
+
+$("b-save").onclick = async () => {
+  if (isGuest) {
+    saveGuestDraft();
+    showToast("Saved locally. Sign in to save to the cloud.");
+    return;
+  }
+  syncFlatStrings();
+  if (!rid) {
+    const res = await api("/resumes", "POST", { title: $("title").value || "Untitled Resume", data: editorData });
+    rid = res.id;
+  } else {
+    await api("/resumes/" + rid, "PUT", { title: $("title").value || "Untitled Resume", data: editorData });
+  }
+  $("b-save").textContent = "Saved";
+  setTimeout(() => ($("b-save").textContent = "Save"), 1200);
+  loadDashboard();
+};
+
+$("b-ed-back").onclick = () => showWorkspaceView("dashboard");
+
+/* --- ATS Analyzer --- */
 $("b-an").onclick = async () => {
-  if (!rid) return alert("Create or open a resume first.");
+  if (isGuest || !rid) {
+    if (!isGuest && !rid) await $("b-save").onclick();
+    if (isGuest) return alert("Please sign in to run server-side ATS analysis.");
+  }
   try {
-    const r = await api(`/resumes/${rid}/analyze`, "POST", {data: getData(), job_title: $("jt").value, job_description: $("jd").value});
+    syncFlatStrings();
+    const r = await api(`/resumes/${rid}/analyze`, "POST", { data: editorData, job_title: $("jt").value, job_description: $("jd").value });
     const chips = (a, c) => a.map(x => `<span class="chip ${c}">${esc(x)}</span>`).join("") || "<em>None</em>";
     $("result").innerHTML = `<div class="score"><b>${r.score}%</b><div class="bar"><i style="width:${r.score}%"></i></div></div>
       <p>Skill coverage ${r.coverage}% · Text similarity ${r.similarity}%</p>
       <h2>Matched skills</h2>${chips(r.matched, "")}<h2>Missing skills</h2>${chips(r.missing, "miss")}
-      <h2>Suggestions</h2>${r.suggestions.map(s => `<p>• ${esc(s)}</p>`).join("")}
-      <p><small>This is a guide, not an official ATS score. Only add skills you truly have.</small></p>`;
-  } catch (e) { $("result").innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      <h2>Suggestions</h2>${r.suggestions.map(s => `<p>• ${esc(s)}</p>`).join("")}`;
+  } catch (e) {
+    $("result").innerHTML = `<p class="err">${esc(e.message)}</p>`;
+  }
 };
 
-async function enter(name) {
-  $("a-err").textContent = "";
-  $("auth").hidden = true; $("app").hidden = false; $("who").textContent = name;
-  await loadList(); const first = $("list").querySelector("li[data-id]"); if (first) await openResume(+first.dataset.id); else preview();
+/* --- Template & Style Drawer --- */
+function renderStyleDrawer() {
+  $("drawer-tpl-list").innerHTML = TEMPLATES.map(t => `
+    <button type="button" class="drawer-tpl-btn ${editorData._style.template === t.id ? "on" : ""}" data-dtpl="${t.id}">
+      <strong>${esc(t.name)}</strong><br><small>${esc(t.badge)}</small>
+    </button>
+  `).join("");
+  document.querySelectorAll(".swatch").forEach(s => s.classList.toggle("on", s.dataset.color === editorData._style.accent_color));
 }
+
+$("b-open-style").onclick = () => { renderStyleDrawer(); $("style-drawer").hidden = false; };
+$("b-close-style").onclick = () => { $("style-drawer").hidden = true; };
+$("style-drawer").onclick = e => { if (e.target === $("style-drawer")) $("style-drawer").hidden = true; };
+
+$("drawer-tpl-list").onclick = e => {
+  const btn = e.target.closest("[data-dtpl]");
+  if (!btn) return;
+  const tpl = TEMPLATES.find(t => t.id === btn.dataset.dtpl);
+  if (!tpl) return;
+  editorData._style.template = tpl.id;
+  renderStyleDrawer();
+  renderCanvas();
+};
+$("swatch-row").onclick = e => {
+  const sw = e.target.closest(".swatch");
+  if (!sw) return;
+  editorData._style.accent_color = sw.dataset.color;
+  renderStyleDrawer();
+  renderCanvas();
+};
+$("s-color").oninput = e => { editorData._style.accent_color = e.target.value; renderStyleDrawer(); renderCanvas(); };
+$("s-font").onchange = e => { editorData._style.font = e.target.value; renderCanvas(); };
+$("s-spacing").onchange = e => { editorData._style.spacing = e.target.value; renderCanvas(); };
+$("s-pagesize").onchange = e => { editorData._style.page_size = e.target.value; renderCanvas(); };
+
+/* --- Export & Share Modal --- */
+let shareTargetId = null;
+async function openShareModalFor(targetId) {
+  shareTargetId = targetId;
+  $("share-feedback").textContent = "";
+  $("share-modal").hidden = false;
+  if (isGuest || !shareTargetId) {
+    $("share-toggle").disabled = true;
+    $("share-status-lbl").textContent = "Sign in to enable public share links";
+    $("share-url-row").hidden = true;
+    return;
+  }
+  $("share-toggle").disabled = false;
+  const s = await api(`/resumes/${shareTargetId}/share`);
+  updateShareUI(s);
+}
+
+function updateShareUI(s) {
+  $("share-toggle").checked = !!s.is_public;
+  $("share-status-lbl").textContent = s.is_public ? "Public (anyone with the link can view)" : "Private (only you can view)";
+  $("share-url-row").hidden = !s.is_public;
+  if (s.share_url) $("share-url-input").value = s.share_url;
+}
+
+$("b-open-share").onclick = async () => {
+  if (!isGuest) await $("b-save").onclick();
+  await openShareModalFor(rid);
+};
+$("b-close-share").onclick = () => { $("share-modal").hidden = true; };
+$("share-modal").onclick = e => { if (e.target === $("share-modal")) $("share-modal").hidden = true; };
+
+$("b-pdf").onclick = async () => {
+  if (isGuest) return window.print();
+  if (shareTargetId === rid) await $("b-save").onclick();
+  location.href = `/api/resumes/${shareTargetId}/pdf`;
+};
+$("b-print-browser").onclick = () => { $("share-modal").hidden = true; window.print(); };
+
+$("share-toggle").onchange = async () => {
+  if (!shareTargetId) return;
+  const s = await api(`/resumes/${shareTargetId}/share`, "POST", { is_public: $("share-toggle").checked });
+  updateShareUI(s);
+  $("share-feedback").textContent = s.is_public ? "Public link enabled." : "Link set to private.";
+  loadDashboard();
+};
+$("b-copy-share").onclick = async () => {
+  await navigator.clipboard.writeText($("share-url-input").value).catch(() => {});
+  $("share-feedback").textContent = "Share link copied to clipboard!";
+};
+
+/* --- Guest Mode --- */
+function saveGuestDraft() {
+  localStorage.setItem("rf_guest_draft", JSON.stringify({ title: $("title").value, data: editorData }));
+}
+function enterGuestWorkspace() {
+  isGuest = true;
+  showTopScreen("app");
+  $("who").textContent = "Guest Mode";
+  $("b-guest-auth").hidden = false;
+  $("b-out").hidden = true;
+  renderTemplatesGallery("all");
+  loadDashboard();
+}
+
+/* --- Auth & Navigation --- */
+let currentResetToken = new URLSearchParams(location.search).get("reset_token") || "";
+const shareTokenParam = new URLSearchParams(location.search).get("share") || "";
+
+function setAuthFeedback(err = "", msg = "") {
+  $("a-err").textContent = err;
+  $("a-msg").textContent = msg;
+}
+function showAuthView(view) {
+  $("auth-login-view").hidden = view !== "login";
+  $("auth-forgot-view").hidden = view !== "forgot";
+  $("auth-reset-view").hidden = view !== "reset";
+  setAuthFeedback();
+}
+function clearResetUrl() {
+  currentResetToken = "";
+  if (location.search.includes("reset_token")) history.replaceState(null, "", location.pathname);
+}
+window.openAuth = () => {
+  showTopScreen("auth");
+  showAuthView("login");
+};
+
+async function enter(name, welcomeMsg = "") {
+  isGuest = false;
+  currentUser = name;
+  setAuthFeedback();
+  showTopScreen("app");
+  $("who").textContent = name;
+  $("b-guest-auth").hidden = true;
+  $("b-out").hidden = false;
+  showToast(welcomeMsg);
+  renderTemplatesGallery("all");
+  showWorkspaceView("templates");
+  await loadDashboard();
+}
+
 async function auth(path) {
-  $("a-err").textContent = "";
+  setAuthFeedback();
   try {
-    const j = await api(path, "POST", {name: $("a-name").value, email: $("a-email").value, password: $("a-pass").value});
-    await enter(j.name);
-  } catch (e) { $("a-err").textContent = e.message; }
+    const j = await api(path, "POST", { name: $("a-name").value, email: $("a-email").value, password: $("a-pass").value });
+    const msg = path === "/register"
+      ? `Account created successfully! Welcome, ${j.name}.`
+      : `Logged in successfully! Welcome back, ${j.name}.`;
+    await enter(j.name, msg);
+  } catch (e) { setAuthFeedback(e.message); }
 }
+
 $("b-login").onclick = () => auth("/login");
 $("b-reg").onclick = () => auth("/register");
-$("b-out").onclick = async () => { await api("/logout", "POST"); location.reload(); };
-api("/me").then(j => enter(j.name)).catch(() => {});
+$("b-out").onclick = async () => { await api("/logout", "POST"); location.href = "/"; };
+$("b-guest-auth").onclick = () => openAuth();
+$("b-auth-home").onclick = () => showTopScreen("landing");
+$("b-land-login").onclick = () => openAuth();
+$("b-hero-auth").onclick = () => openAuth();
+$("b-land-start").onclick = () => { enterGuestWorkspace(); showWorkspaceView("templates"); };
+$("b-hero-start").onclick = () => {
+  enterGuestWorkspace();
+  const saved = localStorage.getItem("rf_guest_draft");
+  if (saved) {
+    try {
+      const p = JSON.parse(saved);
+      $("title").value = p.title || "My Resume";
+      editorData = normalizeResumeData(p.data);
+    } catch {}
+  } else {
+    $("title").value = "My Resume";
+    editorData = normalizeResumeData(SAMPLE_RESUME);
+  }
+  renderEditorForm();
+  renderCanvas();
+  showWorkspaceView("editor");
+};
+$("b-brand-home").onclick = () => showWorkspaceView("templates");
+
+document.querySelectorAll(".nav-tab").forEach(tab => {
+  tab.onclick = () => {
+    const v = tab.dataset.nav;
+    if (v === "editor" && !rid && !isGuest) {
+      if (resumesCache.length) return openResume(resumesCache[0].id);
+      return showWorkspaceView("templates");
+    }
+    if (v === "dashboard") loadDashboard();
+    showWorkspaceView(v);
+  };
+});
+
+$("l-forgot").onclick = e => { e.preventDefault(); $("f-email").value = $("a-email").value.trim(); showAuthView("forgot"); };
+$("b-back-login").onclick = () => { clearResetUrl(); showAuthView("login"); };
+$("b-reset-cancel").onclick = () => { clearResetUrl(); showAuthView("login"); };
+$("b-forgot").onclick = async () => {
+  setAuthFeedback();
+  try {
+    const j = await api("/forgot-password", "POST", { email: $("f-email").value });
+    setAuthFeedback("", j.message);
+  } catch (e) { setAuthFeedback(e.message); }
+};
+$("b-reset").onclick = async () => {
+  setAuthFeedback();
+  const pw = $("r-pass").value;
+  if (pw !== $("r-pass2").value) return setAuthFeedback("Passwords do not match.");
+  try {
+    const j = await api("/reset-password", "POST", { token: currentResetToken, password: pw });
+    $("r-pass").value = ""; $("r-pass2").value = ""; $("a-pass").value = "";
+    clearResetUrl(); showAuthView("login"); setAuthFeedback("", j.message);
+  } catch (e) { setAuthFeedback(e.message); }
+};
+
+$("b-pub-print").onclick = () => window.print();
+$("b-pub-home").onclick = () => { location.href = "/"; };
+
+initLanding();
+
+if (shareTokenParam) {
+  showTopScreen("public");
+  api(`/public/resumes/${encodeURIComponent(shareTokenParam)}`)
+    .then(r => {
+      $("pub-title").textContent = r.title;
+      const d = normalizeResumeData(r.data);
+      applySheetClasses($("public-canvas"), d._style);
+      $("public-canvas").innerHTML = renderResumeHTML(d);
+    })
+    .catch(err => {
+      $("public-canvas").innerHTML = `<p class="err">${esc(err.message)}</p>`;
+    });
+} else if (currentResetToken) {
+  showTopScreen("auth");
+  showAuthView("reset");
+  $("b-reset").disabled = true;
+  api("/reset-password/validate?token=" + encodeURIComponent(currentResetToken))
+    .then(() => { $("b-reset").disabled = false; })
+    .catch(e => setAuthFeedback(e.message));
+} else {
+  api("/me").then(j => enter(j.name)).catch(() => showTopScreen("landing"));
+}

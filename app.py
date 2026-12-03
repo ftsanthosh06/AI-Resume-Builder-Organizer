@@ -1,9 +1,14 @@
+import hashlib
 import io
 import json
 import os
 import re
+import secrets
+import smtplib
 import sqlite3
 import threading
+import time
+from email.message import EmailMessage
 from functools import wraps
 from xml.sax.saxutils import escape
 
@@ -24,7 +29,7 @@ except ImportError:
     psycopg2 = None
     RealDictCursor = None
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate
@@ -96,6 +101,27 @@ MYSQL_TABLES = (
       FOREIGN KEY (resume_id) REFERENCES resumes(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      user_id INT NOT NULL,
+      token_hash VARCHAR(64) NOT NULL UNIQUE,
+      expires_at BIGINT NOT NULL,
+      used_at BIGINT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS resume_shares (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      resume_id INT NOT NULL UNIQUE,
+      share_token VARCHAR(64) NOT NULL UNIQUE,
+      is_public TINYINT(1) NOT NULL DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (resume_id) REFERENCES resumes(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 SQLITE_TABLES = (
@@ -129,6 +155,27 @@ SQLITE_TABLES = (
       FOREIGN KEY (resume_id) REFERENCES resumes(id) ON DELETE CASCADE
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at INTEGER NOT NULL,
+      used_at INTEGER,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS resume_shares (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      resume_id INTEGER NOT NULL UNIQUE,
+      share_token TEXT NOT NULL UNIQUE,
+      is_public INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (resume_id) REFERENCES resumes(id) ON DELETE CASCADE
+    )
+    """,
 )
 
 
@@ -158,6 +205,25 @@ POSTGRES_TABLES = (
       job_title VARCHAR(120),
       score INTEGER, coverage INTEGER, similarity INTEGER,
       matched TEXT, missing TEXT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS password_resets (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash VARCHAR(64) NOT NULL UNIQUE,
+      expires_at BIGINT NOT NULL,
+      used_at BIGINT,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS resume_shares (
+      id SERIAL PRIMARY KEY,
+      resume_id INTEGER NOT NULL UNIQUE REFERENCES resumes(id) ON DELETE CASCADE,
+      share_token VARCHAR(64) NOT NULL UNIQUE,
+      is_public INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """,
@@ -432,13 +498,124 @@ def me():
     return jsonify(name=u["name"])
 
 
+RESET_TOKEN_TTL_SECONDS = 15 * 60
+
+
+def _hash_reset_token(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _valid_reset_record(token):
+    if not token:
+        return None
+    row = q("SELECT * FROM password_resets WHERE token_hash=%s", (_hash_reset_token(token),), one=True)
+    if not row:
+        return None
+    if row.get("used_at") is not None or int(row["expires_at"]) < int(time.time()):
+        return None
+    return row
+
+
+def _send_reset_email(recipient, reset_url):
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    if smtp_host:
+        smtp_port = int(os.getenv("SMTP_PORT", "587"))
+        smtp_user = os.getenv("SMTP_USER", "").strip()
+        smtp_pass = os.getenv("SMTP_PASS", "").strip()
+        smtp_from = os.getenv("SMTP_FROM", smtp_user or "noreply@resumeforge.local").strip()
+        msg = EmailMessage()
+        msg["Subject"] = "ResumeForge Password Reset"
+        msg["From"] = smtp_from
+        msg["To"] = recipient
+        msg.set_content(
+            f"Reset your ResumeForge password using the link below (valid for 15 minutes):\n\n{reset_url}\n"
+        )
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+            server.starttls()
+            if smtp_user:
+                server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+        return
+    print(f"[ResumeForge][Password Reset] To: {recipient} | Link (valid 15m): {reset_url}", flush=True)
+
+
+@app.post("/api/forgot-password")
+def forgot_password():
+    j = request.get_json(silent=True) or {}
+    email = str(j.get("email") or "").strip().lower()[:150]
+    if "@" not in email or "." not in email.split("@", 1)[-1]:
+        return jsonify(error="Enter a valid email address."), 400
+    u = q("SELECT id, email FROM users WHERE email=%s", (email,), one=True)
+    if u:
+        now = int(time.time())
+        q("UPDATE password_resets SET used_at=%s WHERE user_id=%s AND used_at IS NULL", (now, u["id"]))
+        token = secrets.token_urlsafe(32)
+        q(
+            "INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES(%s,%s,%s)",
+            (u["id"], _hash_reset_token(token), now + RESET_TOKEN_TTL_SECONDS),
+        )
+        reset_url = f"{request.host_url.rstrip('/')}/?reset_token={token}"
+        _send_reset_email(u["email"], reset_url)
+    return jsonify(
+        ok=True,
+        message="If an account with that email exists, a password reset link has been sent.",
+    )
+
+
+@app.get("/api/reset-password/validate")
+def validate_reset_token():
+    token = str(request.args.get("token") or "").strip()
+    if not _valid_reset_record(token):
+        return jsonify(valid=False, error="This password reset link is invalid or has expired."), 400
+    return jsonify(valid=True)
+
+
+@app.post("/api/reset-password")
+def reset_password():
+    j = request.get_json(silent=True) or {}
+    token = str(j.get("token") or "").strip()
+    pw = str(j.get("password") or "")
+    if len(pw) < 6:
+        return jsonify(error="Password must be at least 6 characters."), 400
+    row = _valid_reset_record(token)
+    if not row:
+        return jsonify(error="This password reset link is invalid or has expired."), 400
+    now = int(time.time())
+    q("UPDATE users SET password_hash=%s WHERE id=%s", (generate_password_hash(pw), row["user_id"]))
+    q("UPDATE password_resets SET used_at=%s WHERE user_id=%s AND used_at IS NULL", (now, row["user_id"]))
+    return jsonify(ok=True, message="Your password has been updated. You can now log in.")
+
+
 @app.get("/api/resumes")
 @login_required
 def list_resumes():
-    rows = q("SELECT id,title,updated_at FROM resumes WHERE user_id=%s ORDER BY updated_at DESC", (session["uid"],))
+    rows = q(
+        """
+        SELECT r.id, r.title, r.data, r.updated_at, s.share_token, s.is_public
+        FROM resumes r
+        LEFT JOIN resume_shares s ON s.resume_id = r.id
+        WHERE r.user_id=%s
+        ORDER BY r.updated_at DESC
+        """,
+        (session["uid"],),
+    )
+    out = []
     for r in rows:
-        r["updated_at"] = str(r["updated_at"])
-    return jsonify(rows)
+        data = _safe_json_dict(r.get("data"))
+        style = data.get("_style") if isinstance(data.get("_style"), dict) else {}
+        out.append(
+            {
+                "id": r["id"],
+                "title": r["title"],
+                "updated_at": str(r["updated_at"]),
+                "template": style.get("template") or "wps-executive",
+                "accent_color": style.get("accent_color") or "#0f3d42",
+                "name": data.get("name") or "",
+                "is_public": bool(r.get("is_public")),
+                "share_token": r.get("share_token") or None,
+            }
+        )
+    return jsonify(out)
 
 
 @app.post("/api/resumes")
@@ -487,6 +664,81 @@ def delete_resume(rid):
         return jsonify(error="Not found."), 404
     q("DELETE FROM resumes WHERE id=%s", (rid,))
     return jsonify(ok=True)
+
+
+@app.post("/api/resumes/<int:rid>/duplicate")
+@login_required
+def duplicate_resume(rid):
+    r = own_resume(rid)
+    if not r:
+        return jsonify(error="Not found."), 404
+    new_title = f"{r['title'][:112]} (Copy)"
+    new_id = q(
+        "INSERT INTO resumes(user_id,title,data) VALUES(%s,%s,%s)",
+        (session["uid"], new_title, json.dumps(r["data"])),
+    )
+    return jsonify(id=new_id, title=new_title)
+
+
+@app.get("/api/resumes/<int:rid>/share")
+@login_required
+def get_share(rid):
+    if not own_resume(rid):
+        return jsonify(error="Not found."), 404
+    row = q("SELECT share_token, is_public FROM resume_shares WHERE resume_id=%s", (rid,), one=True)
+    if not row:
+        return jsonify(is_public=False, share_token=None, share_url=None)
+    token = row["share_token"]
+    return jsonify(
+        is_public=bool(row["is_public"]),
+        share_token=token,
+        share_url=f"{request.host_url.rstrip('/')}/?share={token}",
+    )
+
+
+@app.post("/api/resumes/<int:rid>/share")
+@login_required
+def update_share(rid):
+    if not own_resume(rid):
+        return jsonify(error="Not found."), 404
+    j = request.get_json(silent=True) or {}
+    is_public = 1 if j.get("is_public") else 0
+    row = q("SELECT share_token FROM resume_shares WHERE resume_id=%s", (rid,), one=True)
+    if row:
+        token = row["share_token"]
+        q("UPDATE resume_shares SET is_public=%s WHERE resume_id=%s", (is_public, rid))
+    else:
+        token = secrets.token_urlsafe(16)
+        q(
+            "INSERT INTO resume_shares(resume_id, share_token, is_public) VALUES(%s,%s,%s)",
+            (rid, token, is_public),
+        )
+    return jsonify(
+        is_public=bool(is_public),
+        share_token=token,
+        share_url=f"{request.host_url.rstrip('/')}/?share={token}",
+    )
+
+
+@app.get("/api/public/resumes/<token>")
+def get_public_resume(token):
+    row = q(
+        """
+        SELECT r.title, r.data, r.updated_at, s.is_public
+        FROM resume_shares s
+        JOIN resumes r ON r.id = s.resume_id
+        WHERE s.share_token=%s
+        """,
+        (token,),
+        one=True,
+    )
+    if not row or not row.get("is_public"):
+        return jsonify(error="This shared resume is private or does not exist."), 404
+    return jsonify(
+        title=row["title"],
+        data=_safe_json_dict(row.get("data")),
+        updated_at=str(row["updated_at"]),
+    )
 
 
 @app.post("/api/resumes/<int:rid>/analyze")
@@ -538,10 +790,18 @@ def pdf(rid):
     if not r:
         return jsonify(error="Not found."), 404
     d, ss = r["data"], getSampleStyleSheet()
-    ink = colors.HexColor("#0f3d42")
-    h1 = ParagraphStyle("h1", parent=ss["Title"], alignment=0, fontSize=22, textColor=ink, spaceAfter=2)
-    h2 = ParagraphStyle("h2", parent=ss["Heading3"], textColor=ink, spaceBefore=10, spaceAfter=2)
-    body = ParagraphStyle("b", parent=ss["BodyText"], fontSize=10, leading=14)
+    style_cfg = d.get("_style") if isinstance(d.get("_style"), dict) else {}
+    raw_color = str(style_cfg.get("accent_color") or "#0f3d42")
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", raw_color):
+        raw_color = "#0f3d42"
+    ink = colors.HexColor(raw_color)
+    font_choice = str(style_cfg.get("font") or "sans").lower()
+    font_name = "Times-Roman" if font_choice == "serif" else "Helvetica"
+    font_bold = "Times-Bold" if font_choice == "serif" else "Helvetica-Bold"
+    page_sz = letter if str(style_cfg.get("page_size") or "A4").lower() == "letter" else A4
+    h1 = ParagraphStyle("h1", parent=ss["Title"], alignment=0, fontName=font_bold, fontSize=22, textColor=ink, spaceAfter=2)
+    h2 = ParagraphStyle("h2", parent=ss["Heading3"], fontName=font_bold, textColor=ink, spaceBefore=10, spaceAfter=2)
+    body = ParagraphStyle("b", parent=ss["BodyText"], fontName=font_name, fontSize=10, leading=14)
     story = [Paragraph(escape(str(d.get("name") or "Your Name")), h1)]
     contact = " | ".join(escape(str(d[k])) for k in ("email", "phone", "location", "links") if d.get(k))
     if contact:
@@ -569,7 +829,7 @@ def pdf(rid):
     buf = io.BytesIO()
     SimpleDocTemplate(
         buf,
-        pagesize=A4,
+        pagesize=page_sz,
         leftMargin=18 * mm,
         rightMargin=18 * mm,
         topMargin=16 * mm,

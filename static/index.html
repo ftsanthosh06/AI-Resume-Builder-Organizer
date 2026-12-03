@@ -1,35 +1,302 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ResumeForge</title><link rel="stylesheet" href="style.css"></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ResumeForge — Templates &amp; AI Resume Builder</title>
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
-<section id="auth">
-  <div class="auth-card">
-    <h1>ResumeForge</h1>
-    <p class="lead">Build a clean resume, then check it against any job description.</p>
-    <input id="a-name" placeholder="Full name (sign up only)" autocomplete="name">
-    <input id="a-email" type="email" placeholder="Email" autocomplete="email">
-    <input id="a-pass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
-    <div class="row"><button id="b-login">Log in</button><button id="b-reg" class="ghost">Create account</button></div>
-    <p id="a-err" class="err" role="alert"></p>
+  <!-- Landing Page -->
+  <section id="landing">
+    <nav class="land-nav">
+      <div class="brand">ResumeForge</div>
+      <div class="land-links">
+        <a href="#land-templates">Templates</a>
+        <a href="#land-features">Features</a>
+        <button id="b-land-login" class="ghost">Log in</button>
+        <button id="b-land-start">Start Building Free</button>
+      </div>
+    </nav>
+
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="pill-badge">WPS Office · KickResume · Canva-Inspired Templates</span>
+        <h1>Build a standout, ATS-ready resume in minutes.</h1>
+        <p class="lead">Choose from executive, modern, and two-column templates, customize colors and typography in real time, check your ATS match score, and export print-ready PDFs—no sign-up required to start.</p>
+        <div class="hero-cta">
+          <button id="b-hero-start" class="btn-lg">Start Building Free</button>
+          <button id="b-hero-auth" class="ghost btn-lg">Sign in / Create account</button>
+        </div>
+        <div class="hero-stats">
+          <span>6+ Pro Templates</span>
+          <span>A4 &amp; US Letter PDF</span>
+          <span>Live ATS Analyzer</span>
+        </div>
+      </div>
+      <div class="hero-preview-wrap">
+        <div class="sample-switcher">
+          <span>Interactive Preview:</span>
+          <button class="chip-btn on" data-sample-tpl="wps-executive">WPS Executive</button>
+          <button class="chip-btn" data-sample-tpl="kickresume-modern">KickResume</button>
+          <button class="chip-btn" data-sample-tpl="canva-twocol">Canva 2-Col</button>
+          <button class="chip-btn" data-sample-tpl="ats-classic">ATS Classic</button>
+        </div>
+        <div id="land-sample-canvas" class="paper-mini"></div>
+      </div>
+    </div>
+
+    <div id="land-templates" class="land-section">
+      <h2>Templates inspired by top resume tools</h2>
+      <p class="sub">Switch layouts anytime without re-typing your content.</p>
+      <div id="land-tpl-grid" class="tpl-grid"></div>
+    </div>
+
+    <div id="land-features" class="land-section features-grid">
+      <div class="feat-card">
+        <h3>Split-Screen Live Editor</h3>
+        <p>Collapsible sections with repeatable Experience, Education, and Project cards plus drag-and-drop reordering.</p>
+      </div>
+      <div class="feat-card">
+        <h3>Real-Time A4 &amp; Letter Canvas</h3>
+        <p>Zoom controls, page-break indicators, and instant font, accent color, and spacing tweaks.</p>
+      </div>
+      <div class="feat-card">
+        <h3>One-Click PDF &amp; Share Links</h3>
+        <p>Export print-ready PDFs or toggle a public shareable link directly from your dashboard.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Auth Section -->
+  <section id="auth" hidden>
+    <div class="auth-card">
+      <button id="b-auth-home" class="ghost btn-sm auth-back">← Back to Home</button>
+      <h1>ResumeForge</h1>
+      <p class="lead">Save your resumes to the cloud, share public links, and access them anywhere.</p>
+      <div id="auth-login-view">
+        <input id="a-name" placeholder="Full name (sign up only)" autocomplete="name">
+        <input id="a-email" type="email" placeholder="Email" autocomplete="email">
+        <input id="a-pass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+        <div class="row"><button id="b-login">Log in</button><button id="b-reg" class="ghost">Create account</button></div>
+        <p class="auth-links"><a href="#" id="l-forgot">Forgot Password?</a></p>
+      </div>
+      <div id="auth-forgot-view" hidden>
+        <h2>Reset your password</h2>
+        <p class="sub">Enter your account email and we will send you a password reset link.</p>
+        <input id="f-email" type="email" placeholder="Email" autocomplete="email">
+        <div class="row"><button id="b-forgot">Send reset link</button><button id="b-back-login" class="ghost">Back to log in</button></div>
+      </div>
+      <div id="auth-reset-view" hidden>
+        <h2>Set a new password</h2>
+        <p class="sub">Choose a new password of 6+ characters for your account.</p>
+        <input id="r-pass" type="password" placeholder="New password (6+ characters)" autocomplete="new-password">
+        <input id="r-pass2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+        <div class="row"><button id="b-reset">Update password</button><button id="b-reset-cancel" class="ghost">Back to log in</button></div>
+      </div>
+      <p id="a-msg" class="ok" role="status"></p>
+      <p id="a-err" class="err" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- Logged-in / Guest Workspace -->
+  <section id="app" hidden>
+    <header class="app-header">
+      <strong class="brand-sm" id="b-brand-home">ResumeForge</strong>
+      <nav class="app-nav">
+        <button class="nav-tab on" data-nav="templates">Templates</button>
+        <button class="nav-tab" data-nav="dashboard">My Resumes</button>
+        <button class="nav-tab" data-nav="editor">Editor</button>
+      </nav>
+      <span id="who" class="who-label"></span>
+      <button id="b-guest-auth" class="ghost" hidden>Sign in to Save</button>
+      <button id="b-out" class="ghost">Log out</button>
+    </header>
+    <div id="app-toast" class="toast" role="status" hidden></div>
+
+    <!-- View: Templates Gallery -->
+    <section id="view-templates" class="workspace-view">
+      <div class="view-head">
+        <div>
+          <h2>Resume Templates</h2>
+          <p class="sub">Pick a template inspired by WPS Office, KickResume, Canva, or classic ATS layouts to start building.</p>
+        </div>
+        <div class="filter-bar" id="tpl-filters">
+          <button class="chip-btn on" data-cat="all">All</button>
+          <button class="chip-btn" data-cat="wps">WPS Office</button>
+          <button class="chip-btn" data-cat="kickresume">KickResume</button>
+          <button class="chip-btn" data-cat="canva">Canva</button>
+          <button class="chip-btn" data-cat="ats">ATS-Friendly</button>
+        </div>
+      </div>
+      <div id="tpl-gallery" class="tpl-grid"></div>
+    </section>
+
+    <!-- View: User Dashboard -->
+    <section id="view-dashboard" class="workspace-view" hidden>
+      <div class="view-head">
+        <div>
+          <h2>My Resumes</h2>
+          <p class="sub">Manage, duplicate, export, or share your saved resumes.</p>
+        </div>
+        <div class="row">
+          <button id="b-dash-grid" class="ghost btn-sm on-toggle">Grid</button>
+          <button id="b-dash-list" class="ghost btn-sm">List</button>
+          <button id="b-new">+ New Resume</button>
+        </div>
+      </div>
+      <div id="dash-cards" class="dash-grid"></div>
+    </section>
+
+    <!-- View: Split-Screen Resume Editor -->
+    <section id="view-editor" class="editor-shell" hidden>
+      <div class="editor-topbar">
+        <button id="b-ed-back" class="ghost btn-sm">← Dashboard</button>
+        <input id="title" class="title-input" placeholder="Resume title, e.g. Senior Frontend Engineer">
+        <div class="row">
+          <button id="b-open-style" class="ghost">Templates &amp; Style</button>
+          <button id="b-save">Save</button>
+          <button id="b-open-share">Export &amp; Share</button>
+        </div>
+      </div>
+
+      <div class="split-editor">
+        <!-- Left: Collapsible Form Panel -->
+        <div class="form-pane">
+          <div id="accordion-sections"></div>
+
+          <details class="acc-item">
+            <summary>Optimize for a Job (ATS Check)</summary>
+            <div class="acc-body">
+              <input id="jt" placeholder="Target job title">
+              <textarea id="jd" rows="5" placeholder="Paste the job description here"></textarea>
+              <button id="b-an">Analyze resume</button>
+              <div id="result"></div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Right: Live A4 / Letter Canvas -->
+        <div class="canvas-pane">
+          <div class="canvas-controls">
+            <div class="row">
+              <label class="inline-lbl" for="c-pagesize">Page:</label>
+              <select id="c-pagesize">
+                <option value="A4">A4</option>
+                <option value="Letter">US Letter</option>
+              </select>
+            </div>
+            <div class="row">
+              <button id="b-zoom-out" class="ghost btn-sm" title="Zoom out">−</button>
+              <span id="zoom-val" class="zoom-readout">90%</span>
+              <button id="b-zoom-in" class="ghost btn-sm" title="Zoom in">+</button>
+              <button id="b-zoom-fit" class="ghost btn-sm">Reset</button>
+            </div>
+            <label class="inline-chk"><input type="checkbox" id="c-pagebreak" checked> Page break guide</label>
+          </div>
+          <div class="canvas-scroll">
+            <div id="canvas-stage" class="canvas-stage">
+              <article id="preview" class="resume-sheet page-a4"></article>
+              <div id="page-break-line" class="page-break-line"><span>Page 1 end</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <!-- Public Share View -->
+  <section id="public-view" hidden>
+    <div class="public-bar">
+      <strong>ResumeForge</strong>
+      <span id="pub-title">Shared Resume</span>
+      <div class="row">
+        <button id="b-pub-print">Print / Save PDF</button>
+        <button id="b-pub-home" class="ghost">Create Your Own</button>
+      </div>
+    </div>
+    <div class="public-wrap">
+      <article id="public-canvas" class="resume-sheet page-a4"></article>
+    </div>
+  </section>
+
+  <!-- Template & Style Drawer -->
+  <div id="style-drawer" class="drawer-backdrop" hidden>
+    <aside class="drawer-panel" role="dialog" aria-label="Templates and Style">
+      <div class="drawer-head">
+        <h3>Templates &amp; Style</h3>
+        <button id="b-close-style" class="ghost btn-sm">✕</button>
+      </div>
+      <div class="drawer-body">
+        <label>Layout Template</label>
+        <div id="drawer-tpl-list" class="drawer-tpl-grid"></div>
+
+        <label>Accent Color</label>
+        <div class="swatch-row" id="swatch-row">
+          <button class="swatch" data-color="#0f3d42" style="background:#0f3d42" title="Deep Teal"></button>
+          <button class="swatch" data-color="#1e40af" style="background:#1e40af" title="WPS Royal Blue"></button>
+          <button class="swatch" data-color="#7c3aed" style="background:#7c3aed" title="Canva Violet"></button>
+          <button class="swatch" data-color="#be123c" style="background:#be123c" title="KickResume Crimson"></button>
+          <button class="swatch" data-color="#047857" style="background:#047857" title="Emerald"></button>
+          <button class="swatch" data-color="#1f2937" style="background:#1f2937" title="Classic Slate"></button>
+          <input id="s-color" type="color" value="#0f3d42" title="Custom color">
+        </div>
+
+        <label for="s-font">Typography</label>
+        <select id="s-font">
+          <option value="sans">Modern Sans (Segoe UI / Helvetica)</option>
+          <option value="serif">Executive Serif (Georgia / Times)</option>
+          <option value="mono">Tech Clean (Inter / System)</option>
+        </select>
+
+        <label for="s-spacing">Spacing</label>
+        <select id="s-spacing">
+          <option value="compact">Compact (Fits more on 1 page)</option>
+          <option value="normal" selected>Normal</option>
+          <option value="relaxed">Relaxed (Airy)</option>
+        </select>
+
+        <label for="s-pagesize">Page Format</label>
+        <select id="s-pagesize">
+          <option value="A4">A4 (210 × 297 mm)</option>
+          <option value="Letter">US Letter (8.5 × 11 in)</option>
+        </select>
+      </div>
+    </aside>
   </div>
-</section>
-<section id="app" hidden>
-  <header><strong>ResumeForge</strong><span id="who"></span><button id="b-out" class="ghost">Log out</button></header>
-  <main>
-    <aside><button id="b-new">New resume</button><ul id="list"></ul></aside>
-    <div class="editor">
-      <div class="row"><input id="title" placeholder="Version name, e.g. Java Developer"><button id="b-save">Save</button><button id="b-pdf" class="ghost">Download PDF</button></div>
-      <div id="form"></div>
+
+  <!-- Export & Share Modal -->
+  <div id="share-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-label="Export and Share">
+      <div class="drawer-head">
+        <h3>Export &amp; Share Resume</h3>
+        <button id="b-close-share" class="ghost btn-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="share-box">
+          <h4>Download Print-Ready PDF</h4>
+          <p class="sub">Generates a clean PDF using your current page size and accent color.</p>
+          <button id="b-pdf">Download PDF</button>
+          <button id="b-print-browser" class="ghost">Print / Browser PDF</button>
+        </div>
+        <hr class="sep">
+        <div class="share-box">
+          <h4>Public Shareable Link</h4>
+          <p class="sub">Anyone with the link can view a read-only version of this resume.</p>
+          <label class="toggle-row">
+            <input type="checkbox" id="share-toggle">
+            <span id="share-status-lbl">Private (only you can view)</span>
+          </label>
+          <div id="share-url-row" class="row" hidden>
+            <input id="share-url-input" readonly>
+            <button id="b-copy-share" class="ghost">Copy Link</button>
+          </div>
+          <p id="share-feedback" class="ok"></p>
+        </div>
+      </div>
     </div>
-    <div class="side">
-      <h2>Preview</h2><article id="preview" class="paper"></article>
-      <h2>Optimize for a job</h2>
-      <input id="jt" placeholder="Job title">
-      <textarea id="jd" rows="6" placeholder="Paste the job description"></textarea>
-      <button id="b-an">Analyze resume</button>
-      <div id="result"></div>
-    </div>
-  </main>
-</section>
-<script src="app.js"></script></body></html>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
