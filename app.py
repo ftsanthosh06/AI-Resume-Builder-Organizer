@@ -8,6 +8,8 @@ import smtplib
 import sqlite3
 import threading
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 from email.message import EmailMessage
 from functools import wraps
 from xml.sax.saxutils import escape
@@ -751,6 +753,53 @@ def analyze_guest_or_standalone():
     if not isinstance(payload_data, dict):
         return jsonify(error="Resume or CV data is required."), 400
     return jsonify(analyze(payload_data, jd))
+
+
+def _extract_uploaded_text(file_storage):
+    filename = (file_storage.filename or "").lower()
+    raw = file_storage.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        raise ValueError("File is too large (max 5 MB).")
+    if filename.endswith((".txt", ".md")):
+        return raw.decode("utf-8", errors="ignore")
+    if filename.endswith(".docx"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                xml_bytes = zf.read("word/document.xml")
+            root = ET.fromstring(xml_bytes)
+            return " ".join(t.text for t in root.iter() if t.tag.endswith("}t") and t.text)
+        except Exception as exc:
+            raise ValueError("Could not read DOCX file.") from exc
+    if filename.endswith(".pdf"):
+        try:
+            from pypdf import PdfReader
+        except ImportError as exc:
+            raise ValueError("PDF parsing library (pypdf) is not installed.") from exc
+        try:
+            reader = PdfReader(io.BytesIO(raw))
+            return "\n".join((page.extract_text() or "") for page in reader.pages)
+        except Exception as exc:
+            raise ValueError("Could not read PDF file.") from exc
+    raise ValueError("Unsupported file type. Upload a .pdf, .docx, .txt, or .md file.")
+
+
+@app.post("/api/analyze-file")
+def analyze_uploaded_file():
+    jd = str(request.form.get("job_description") or "").strip()
+    if len(jd) < 20:
+        return jsonify(error="Paste the job description first (at least 20 characters)."), 400
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify(error="Choose a resume or CV file to upload."), 400
+    try:
+        text = _extract_uploaded_text(f).strip()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    if len(text) < 15:
+        return jsonify(error="Could not extract enough text from this file. Try a text-based PDF, DOCX, or TXT."), 400
+    res = analyze({"objective": text, "experience": text, "skills": text}, jd)
+    res["filename"] = f.filename
+    return jsonify(res)
 
 
 @app.post("/api/resumes/<int:rid>/analyze")

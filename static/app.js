@@ -636,14 +636,33 @@ $("b-an").onclick = async () => {
 };
 
 $("ats-source").onchange = () => {
-  $("ats-paste-wrap").hidden = $("ats-source").value !== "paste";
+  const mode = $("ats-source").value;
+  $("ats-upload-wrap").hidden = mode !== "upload";
+  $("ats-paste-wrap").hidden = mode !== "paste";
 };
 
 $("b-ats-run").onclick = async () => {
   const out = $("ats-hub-result");
   try {
+    const mode = $("ats-source").value;
+    if (mode === "upload") {
+      const file = $("ats-file").files && $("ats-file").files[0];
+      if (!file) throw new Error("Choose a .pdf, .docx, or .txt resume/CV file first.");
+      const jd = $("ats-jd").value.trim();
+      if (jd.length < 20) throw new Error("Paste the job description first (at least 20 characters).");
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("job_title", $("ats-jt").value);
+      fd.append("job_description", jd);
+      const resp = await fetch("/api/analyze-file", { method: "POST", body: fd });
+      const j = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(j.error || "File screening failed.");
+      renderATSResult(j, out);
+      if (j.filename) out.insertAdjacentHTML("afterbegin", `<p class="sub">Screened file: <strong>${esc(j.filename)}</strong></p>`);
+      return;
+    }
     let payloadData;
-    if ($("ats-source").value === "paste") {
+    if (mode === "paste") {
       const raw = $("ats-raw-text").value.trim();
       if (raw.length < 20) throw new Error("Paste your resume or CV content first (at least 20 characters).");
       payloadData = { objective: raw, experience: raw, skills: raw };

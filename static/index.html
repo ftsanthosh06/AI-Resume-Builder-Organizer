@@ -15,7 +15,7 @@
         <a href="#land-templates">Templates</a>
         <a href="#land-features">CV &amp; ATS</a>
         <button id="b-land-login" class="ghost">Log in</button>
-        <button id="b-land-start">Start Building Free</button>
+        <button id="b-land-start">Start Building</button>
       </div>
     </nav>
 
@@ -25,12 +25,12 @@
         <h1>Build a standout, ATS-ready resume &amp; CV in minutes.</h1>
         <p class="lead">Choose from executive, modern, two-column, and Curriculum Vitae (CV) templates, customize colors and typography in real time, run ATS screening, and export print-ready PDFs—no sign-up required to start.</p>
         <div class="hero-cta">
-          <button id="b-hero-start" class="btn-lg">Start Building Free</button>
+          <button id="b-hero-start" class="btn-lg">Start Building</button>
           <button id="b-hero-auth" class="ghost btn-lg">Sign in / Create account</button>
         </div>
         <div class="hero-stats">
           <span>9+ Resume &amp; CV Templates</span>
-          <span>Free Guest ATS Screening</span>
+          <span>Guest Mode ATS Screening</span>
           <span>A4 &amp; US Letter PDF</span>
         </div>
       </div>
@@ -163,8 +163,13 @@
           <label for="ats-source">Source Content</label>
           <select id="ats-source">
             <option value="editor">Use Current Editor Resume / CV</option>
+            <option value="upload">Upload Resume / CV File (.pdf, .docx, .txt)</option>
             <option value="paste">Paste Resume / CV Text</option>
           </select>
+          <div id="ats-upload-wrap" hidden>
+            <label for="ats-file">Upload Resume or CV File</label>
+            <input id="ats-file" type="file" accept=".pdf,.docx,.txt,.md">
+          </div>
           <div id="ats-paste-wrap" hidden>
             <label for="ats-raw-text">Paste Resume or CV Content</label>
             <textarea id="ats-raw-text" rows="6" placeholder="Paste your resume or CV text here..."></textarea>
