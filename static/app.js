@@ -932,7 +932,116 @@ $("b-reset").onclick = async () => {
 $("b-pub-print").onclick = () => window.print();
 $("b-pub-home").onclick = () => { location.href = "/"; };
 
+function initMotionEffects() {
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const progressBar = $("scroll-progress");
+
+  // Scroll progress bar & subtle parallax
+  const updateScroll = () => {
+    const landingVisible = !$("landing").hidden;
+    if (progressBar) {
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const pct = landingVisible ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+      progressBar.style.width = `${pct}%`;
+    }
+    if (!reduced && landingVisible) {
+      const y = window.scrollY;
+      document.querySelectorAll("[data-parallax]").forEach(el => {
+        const speed = parseFloat(el.dataset.parallax || "0");
+        el.style.transform = `translate3d(0, ${(y * speed).toFixed(1)}px, 0)`;
+      });
+    }
+  };
+  window.addEventListener("scroll", updateScroll, { passive: true });
+  updateScroll();
+
+  // Scroll-reveal choreography
+  document.querySelectorAll("#land-tpl-grid .tpl-card").forEach((card, i) => {
+    card.classList.add("reveal");
+    card.style.setProperty("--delay", `${i * 75}ms`);
+  });
+  const reveals = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduced) {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("in-view");
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    reveals.forEach(el => io.observe(el));
+  } else {
+    reveals.forEach(el => el.classList.add("in-view"));
+  }
+
+  // 3D tilt on hero preview card
+  const heroWrap = document.querySelector(".hero-preview-wrap");
+  if (heroWrap && !reduced) {
+    heroWrap.addEventListener("mousemove", e => {
+      const r = heroWrap.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width - 0.5;
+      const ny = (e.clientY - r.top) / r.height - 0.5;
+      heroWrap.style.transform = `perspective(1000px) rotateX(${(-ny * 4.5).toFixed(2)}deg) rotateY(${(nx * 5.5).toFixed(2)}deg) translateY(-4px)`;
+    });
+    heroWrap.addEventListener("mouseleave", () => { heroWrap.style.transform = ""; });
+  }
+
+  // Interactive aurora / bokeh canvas
+  const canvas = $("bg-fx-canvas");
+  if (!canvas || reduced) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  let w = 0, h = 0;
+  const pointer = { x: 0.5, y: 0.35, tx: 0.5, ty: 0.35 };
+  const particles = Array.from({ length: 24 }, (_, i) => ({
+    x: Math.random(), y: Math.random(),
+    r: 1.5 + (i % 4) * 1.1,
+    vx: (Math.random() - 0.5) * 0.00025,
+    vy: (Math.random() - 0.5) * 0.00025,
+    hue: i % 3 === 0 ? "234,185,73" : "15,61,66"
+  }));
+  const resize = () => {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  };
+  window.addEventListener("resize", resize);
+  resize();
+  window.addEventListener("mousemove", e => {
+    pointer.tx = e.clientX / Math.max(1, w);
+    pointer.ty = e.clientY / Math.max(1, h);
+  }, { passive: true });
+
+  const tick = () => {
+    if (!$("landing").hidden) {
+      ctx.clearRect(0, 0, w, h);
+      pointer.x += (pointer.tx - pointer.x) * 0.05;
+      pointer.y += (pointer.ty - pointer.y) * 0.05;
+      const gx = pointer.x * w, gy = pointer.y * h;
+      const grad = ctx.createRadialGradient(gx, gy, 10, gx, gy, Math.min(w, h) * 0.45);
+      grad.addColorStop(0, "rgba(21, 94, 99, 0.11)");
+      grad.addColorStop(0.5, "rgba(234, 185, 73, 0.06)");
+      grad.addColorStop(1, "rgba(244, 242, 235, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      particles.forEach(p => {
+        p.x = (p.x + p.vx + 1) % 1;
+        p.y = (p.y + p.vy + 1) % 1;
+        const px = p.x * w, py = p.y * h;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${p.hue}, 0.24)`;
+        ctx.fill();
+      });
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 initLanding();
+initMotionEffects();
 
 if (shareTokenParam) {
   showTopScreen("public");

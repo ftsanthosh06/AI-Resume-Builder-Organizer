@@ -10,13 +10,16 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="scroll-progress" aria-hidden="true"></div>
   <!-- Landing Page -->
   <section id="landing">
     <div class="ambient-bg" aria-hidden="true">
-      <div class="orb orb-1"></div>
-      <div class="orb orb-2"></div>
-      <div class="orb orb-3"></div>
-      <svg class="hero-grid-svg" viewBox="0 0 1200 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <canvas id="bg-fx-canvas"></canvas>
+      <div class="dot-grid-overlay"></div>
+      <div class="orb orb-1" data-parallax="0.12"></div>
+      <div class="orb orb-2" data-parallax="-0.09"></div>
+      <div class="orb orb-3" data-parallax="0.06"></div>
+      <svg class="hero-grid-svg" data-parallax="0.04" viewBox="0 0 1200 600" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path d="M0 120 Q 300 40 600 120 T 1200 120" stroke="currentColor" stroke-width="1" stroke-dasharray="6 6" opacity="0.22"/>
         <path d="M0 320 Q 400 420 800 280 T 1200 340" stroke="currentColor" stroke-width="1.2" opacity="0.16"/>
         <circle cx="980" cy="140" r="110" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6" opacity="0.18"/>
@@ -59,22 +62,22 @@
       </div>
     </div>
 
-    <div id="land-templates" class="land-section">
+    <div id="land-templates" class="land-section reveal">
       <h2>Professional Resume &amp; CV Templates</h2>
       <p class="sub">Switch layouts anytime without re-typing your content.</p>
       <div id="land-tpl-grid" class="tpl-grid"></div>
     </div>
 
     <div id="land-features" class="land-section features-grid">
-      <div class="feat-card">
+      <div class="feat-card reveal" style="--delay:0ms">
         <h3>Split-Screen Live Editor</h3>
         <p>Collapsible sections with repeatable Experience, Education, and Project cards plus drag-and-drop reordering.</p>
       </div>
-      <div class="feat-card">
+      <div class="feat-card reveal" style="--delay:90ms">
         <h3>Real-Time A4 &amp; Letter Canvas</h3>
         <p>Zoom controls, page-break indicators, and instant font, accent color, and spacing tweaks.</p>
       </div>
-      <div class="feat-card">
+      <div class="feat-card reveal" style="--delay:180ms">
         <h3>One-Click PDF &amp; Share Links</h3>
         <p>Export print-ready PDFs or toggle a public shareable link directly from your dashboard.</p>
       </div>
