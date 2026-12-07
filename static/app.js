@@ -616,12 +616,28 @@ $("b-save").onclick = async () => {
 $("b-ed-back").onclick = () => showWorkspaceView("dashboard");
 
 /* --- ATS Analyzer (Editor + Standalone ATS Screening Hub) --- */
-function renderATSResult(r, targetEl) {
-  const chips = (a, c) => a.map(x => `<span class="chip ${c}">${esc(x)}</span>`).join("") || "<em>None</em>";
-  targetEl.innerHTML = `<div class="score"><b>${r.score}%</b><div class="bar"><i style="width:${r.score}%"></i></div></div>
+const ATS_EMPTY_HTML = `<p class="sub">Run ATS screening to see your match score, matched skills, missing keywords, and optimization tips.</p>`;
+
+function clearATSFileAndScorecard() {
+  if ($("ats-file")) $("ats-file").value = "";
+  if ($("b-ats-clear-file")) $("b-ats-clear-file").hidden = true;
+  if ($("ats-hub-result")) $("ats-hub-result").innerHTML = ATS_EMPTY_HTML;
+}
+
+function renderATSResult(r, targetEl, filename = "") {
+  const chips = (a, c, icon) => a.map(x => `<span class="chip ${c}">${icon} ${esc(x)}</span>`).join("") || "<em>None</em>";
+  const topBar = targetEl.id === "ats-hub-result"
+    ? `<div class="scorecard-head">
+        <span>${filename ? `📄 Screened file: <strong>${esc(filename)}</strong>` : "📋 ATS Scorecard"}</span>
+        <button type="button" id="b-ats-clear-scorecard" class="ghost btn-sm danger" title="Clear file &amp; scorecard">✕ Clear</button>
+      </div>`
+    : "";
+  targetEl.innerHTML = `${topBar}
+    <div class="score"><b>${r.score}%</b><div class="bar"><i style="width:${r.score}%"></i></div></div>
     <p>Skill coverage ${r.coverage}% · Text similarity ${r.similarity}%</p>
-    <h2>Matched skills</h2>${chips(r.matched, "")}<h2>Missing skills</h2>${chips(r.missing, "miss")}
-    <h2>Suggestions</h2>${r.suggestions.map(s => `<p>• ${esc(s)}</p>`).join("")}`;
+    <h2>✓ Matched skills</h2>${chips(r.matched, "", "✓")}
+    <h2>⚠ Missing skills</h2>${chips(r.missing, "miss", "✕")}
+    <h2>💡 Suggestions</h2>${r.suggestions.map(s => `<p>• ${esc(s)}</p>`).join("")}`;
 }
 
 $("b-an").onclick = async () => {
@@ -641,6 +657,15 @@ $("ats-source").onchange = () => {
   $("ats-paste-wrap").hidden = mode !== "paste";
 };
 
+$("ats-file").onchange = () => {
+  const hasFile = Boolean($("ats-file").files && $("ats-file").files.length);
+  $("b-ats-clear-file").hidden = !hasFile;
+};
+$("b-ats-clear-file").onclick = clearATSFileAndScorecard;
+$("ats-hub-result").addEventListener("click", e => {
+  if (e.target.closest("#b-ats-clear-scorecard")) clearATSFileAndScorecard();
+});
+
 $("b-ats-run").onclick = async () => {
   const out = $("ats-hub-result");
   try {
@@ -657,8 +682,7 @@ $("b-ats-run").onclick = async () => {
       const resp = await fetch("/api/analyze-file", { method: "POST", body: fd });
       const j = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(j.error || "File screening failed.");
-      renderATSResult(j, out);
-      if (j.filename) out.insertAdjacentHTML("afterbegin", `<p class="sub">Screened file: <strong>${esc(j.filename)}</strong></p>`);
+      renderATSResult(j, out, j.filename || file.name);
       return;
     }
     let payloadData;
@@ -857,6 +881,14 @@ $("b-hero-start").onclick = () => {
   showWorkspaceView("editor");
 };
 $("b-brand-home").onclick = () => showWorkspaceView("templates");
+
+document.addEventListener("click", e => {
+  const exitBtn = e.target.closest("[data-exit]");
+  if (!exitBtn) return;
+  const target = exitBtn.dataset.exit;
+  if (target === "landing") showTopScreen("landing");
+  else if (target === "templates") showWorkspaceView("templates");
+});
 
 document.querySelectorAll(".nav-tab").forEach(tab => {
   tab.onclick = () => {

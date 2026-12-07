@@ -178,6 +178,7 @@ button.danger{color:var(--bad);border-color:var(--bad)}
 .tpl-cv-research .r-side{background:#f8f9fa;border-top:3px solid var(--accent);padding:.75rem}
 
 .ats-hub-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;align-items:start}
+.scorecard-head{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding-bottom:.5rem;margin-bottom:.4rem;border-bottom:1px solid var(--line);font-size:.9rem}
 @media(max-width:960px){.ats-hub-grid{grid-template-columns:1fr}}
 
 /* ATS Result */

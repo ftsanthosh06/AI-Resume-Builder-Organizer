@@ -71,7 +71,7 @@
   <!-- Auth Section -->
   <section id="auth" hidden>
     <div class="auth-card">
-      <button id="b-auth-home" class="ghost btn-sm auth-back">← Back to Home</button>
+      <button id="b-auth-home" class="ghost btn-sm auth-back">✕ Exit to Home</button>
       <h1>ResumeForge</h1>
       <p class="lead">Save your resumes to the cloud, share public links, and access them anywhere.</p>
       <div id="auth-login-view">
@@ -123,12 +123,15 @@
           <h2>Resume Templates</h2>
           <p class="sub">Pick an executive, modern, two-column, or ATS-friendly layout to start building.</p>
         </div>
-        <div class="filter-bar" id="tpl-filters">
-          <button class="chip-btn on" data-cat="all">All</button>
-          <button class="chip-btn" data-cat="corporate">Corporate</button>
-          <button class="chip-btn" data-cat="modern">Modern</button>
-          <button class="chip-btn" data-cat="twocol">Two-Column</button>
-          <button class="chip-btn" data-cat="ats">ATS-Friendly</button>
+        <div class="row">
+          <div class="filter-bar" id="tpl-filters">
+            <button class="chip-btn on" data-cat="all">All</button>
+            <button class="chip-btn" data-cat="corporate">Corporate</button>
+            <button class="chip-btn" data-cat="modern">Modern</button>
+            <button class="chip-btn" data-cat="twocol">Two-Column</button>
+            <button class="chip-btn" data-cat="ats">ATS-Friendly</button>
+          </div>
+          <button class="ghost btn-sm exit-btn" data-exit="landing" title="Exit to Home">✕ Exit</button>
         </div>
       </div>
       <div id="tpl-gallery" class="tpl-grid"></div>
@@ -141,6 +144,7 @@
           <h2>Curriculum Vitae (CV) Templates</h2>
           <p class="sub">Comprehensive CV layouts for academic, research, and executive careers—with full ATS optimization.</p>
         </div>
+        <button class="ghost btn-sm exit-btn" data-exit="landing" title="Exit to Home">✕ Exit</button>
       </div>
       <div id="cv-gallery" class="tpl-grid"></div>
     </section>
@@ -152,6 +156,7 @@
           <h2>ATS Screening &amp; Optimizer</h2>
           <p class="sub">Screen your Resume or Curriculum Vitae (CV) against any job description—available in both Guest Mode and signed-in accounts.</p>
         </div>
+        <button class="ghost btn-sm exit-btn" data-exit="landing" title="Exit to Home">✕ Exit</button>
       </div>
       <div class="ats-hub-grid">
         <div class="feat-card">
@@ -168,7 +173,10 @@
           </select>
           <div id="ats-upload-wrap" hidden>
             <label for="ats-file">Upload Resume or CV File</label>
-            <input id="ats-file" type="file" accept=".pdf,.docx,.txt,.md">
+            <div class="row">
+              <input id="ats-file" type="file" accept=".pdf,.docx,.txt,.md">
+              <button type="button" id="b-ats-clear-file" class="ghost btn-sm danger" title="Clear uploaded file" hidden>✕ Clear</button>
+            </div>
           </div>
           <div id="ats-paste-wrap" hidden>
             <label for="ats-raw-text">Paste Resume or CV Content</label>
@@ -198,6 +206,7 @@
           <button id="b-dash-grid" class="ghost btn-sm on-toggle">Grid</button>
           <button id="b-dash-list" class="ghost btn-sm">List</button>
           <button id="b-new">+ New Resume</button>
+          <button class="ghost btn-sm exit-btn" data-exit="landing" title="Exit to Home">✕ Exit</button>
         </div>
       </div>
       <div id="dash-cards" class="dash-grid"></div>
@@ -212,6 +221,7 @@
           <button id="b-open-style" class="ghost">Templates &amp; Style</button>
           <button id="b-save">Save</button>
           <button id="b-open-share">Export &amp; Share</button>
+          <button class="ghost btn-sm exit-btn" data-exit="templates" title="Exit Editor">✕ Exit</button>
         </div>
       </div>
 
@@ -267,7 +277,7 @@
       <span id="pub-title">Shared Resume</span>
       <div class="row">
         <button id="b-pub-print">Print / Save PDF</button>
-        <button id="b-pub-home" class="ghost">Create Your Own</button>
+        <button id="b-pub-home" class="ghost">✕ Exit</button>
       </div>
     </div>
     <div class="public-wrap">
