@@ -816,8 +816,19 @@ function setAuthFeedback(err = "", msg = "") {
 }
 function showAuthView(view) {
   $("auth-login-view").hidden = view !== "login";
+  $("auth-signup-view").hidden = view !== "signup";
   $("auth-forgot-view").hidden = view !== "forgot";
   $("auth-reset-view").hidden = view !== "reset";
+  const card = $("auth-split-card");
+  if (card) {
+    const isSignup = view === "signup";
+    card.classList.toggle("mode-signup", isSignup);
+    card.classList.toggle("mode-signin", !isSignup);
+    $("auth-blue-title").textContent = isSignup ? "HELLO, FRIEND" : "WELCOME BACK";
+    $("auth-blue-sub").textContent = isSignup
+      ? "Create your account to build, customize, and save resumes & CVs anytime."
+      : "Sign in to access your saved resumes, templates, and ATS screening history.";
+  }
   setAuthFeedback();
 }
 function clearResetUrl() {
@@ -827,6 +838,7 @@ function clearResetUrl() {
 window.openAuth = () => {
   showTopScreen("auth");
   showAuthView("login");
+  if (window._drawAuthLiquid) window._drawAuthLiquid();
 };
 
 async function enter(name, welcomeMsg = "") {
@@ -846,14 +858,155 @@ async function enter(name, welcomeMsg = "") {
 
 async function auth(path) {
   setAuthFeedback();
+  const isReg = path === "/register";
+  const payload = isReg
+    ? { name: $("a-name").value, email: $("reg-email").value, password: $("reg-pass").value }
+    : { name: "", email: $("a-email").value, password: $("a-pass").value };
   try {
-    const j = await api(path, "POST", { name: $("a-name").value, email: $("a-email").value, password: $("a-pass").value });
-    const msg = path === "/register"
+    const j = await api(path, "POST", payload);
+    const msg = isReg
       ? `Account created successfully! Welcome, ${j.name}.`
       : `Logged in successfully! Welcome back, ${j.name}.`;
     await enter(j.name, msg);
   } catch (e) { setAuthFeedback(e.message); }
 }
+
+document.querySelectorAll(".pw-toggle").forEach(btn => {
+  btn.onclick = () => {
+    const inp = $(btn.dataset.pwTarget);
+    if (!inp) return;
+    const isPw = inp.type === "password";
+    inp.type = isPw ? "text" : "password";
+    btn.textContent = isPw ? "Hide" : "Show";
+  };
+});
+
+(function initAuthLiquidWave() {
+  const card = $("auth-split-card");
+  const canvas = $("auth-liquid-canvas");
+  if (!card || !canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  let side = 0; // 0 = left (sign in), 1 = right (sign up)
+  let targetSide = 0;
+  let sweep = 0; // 0 = settled, >0 = sweeping across card
+  let phase = 0;
+
+  function drawSphere(cx, cy, r) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    const g = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.08, cx, cy, r);
+    g.addColorStop(0, "#7dd3fc");
+    g.addColorStop(0.45, "#2563eb");
+    g.addColorStop(1, "#0f2e8a");
+    ctx.fillStyle = g;
+    ctx.shadowColor = "rgba(8, 25, 78, 0.35)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderFrame() {
+    const w = canvas.width = card.clientWidth || 860;
+    const h = canvas.height = card.clientHeight || 510;
+    ctx.clearRect(0, 0, w, h);
+
+    const rows = 44;
+    const rowH = h / rows;
+    const grad = ctx.createLinearGradient(0, 0, w * 0.65, h);
+    grad.addColorStop(0, "#2563EB");
+    grad.addColorStop(0.55, "#1D4ED8");
+    grad.addColorStop(1, "#1E3A8A");
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+
+    const isRight = side === 1;
+    if (!isRight) {
+      ctx.moveTo(0, 0);
+      for (let i = 0; i <= rows; i++) {
+        const y = i * rowH;
+        const norm = Math.sin(phase + i * 0.13) * 0.5 + 0.5;
+        const baseEdge = w * (0.44 + sweep * 0.68);
+        const bow = Math.sin((i / rows) * Math.PI) * 28;
+        const x = Math.min(w + 20, baseEdge + bow + (norm - 0.5) * (24 + sweep * 45));
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(0, h);
+    } else {
+      ctx.moveTo(w, 0);
+      for (let i = 0; i <= rows; i++) {
+        const y = i * rowH;
+        const norm = Math.sin(phase + i * 0.13) * 0.5 + 0.5;
+        const baseEdge = w * (0.58 - sweep * 0.68);
+        const bow = Math.sin((i / rows) * Math.PI) * 28;
+        const x = Math.max(-20, baseEdge - bow - (norm - 0.5) * (24 + sweep * 45));
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(w, h);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft translucent highlight arc + 3D shaded Orbis spheres
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.beginPath();
+    ctx.arc(isRight ? w * 0.85 : w * 0.15, h * 0.18, 120, 0, Math.PI * 2);
+    ctx.fill();
+    if (!isRight) {
+      drawSphere(w * 0.25, h * 0.72, 54);
+      drawSphere(w * 0.06, h * 0.94, 48);
+    } else {
+      drawSphere(w * 0.76, h * 0.72, 54);
+      drawSphere(w * 0.94, h * 0.94, 48);
+    }
+    ctx.restore();
+  }
+
+  function animate() {
+    if (!$("auth").hidden && card.clientWidth > 0) {
+      phase += 0.035;
+      if (side !== targetSide) {
+        sweep = Math.min(1, sweep + 0.09);
+        if (sweep >= 1) {
+          side = targetSide;
+        }
+      } else if (sweep > 0) {
+        sweep = Math.max(0, sweep - 0.09);
+      }
+      renderFrame();
+    }
+    requestAnimationFrame(animate);
+  }
+
+  window._drawAuthLiquid = renderFrame;
+  window._switchAuthLiquid = nextView => {
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    targetSide = nextView === "signup" ? 1 : 0;
+    if (reduced) {
+      side = targetSide;
+      sweep = 0;
+      showAuthView(nextView);
+      renderFrame();
+      return;
+    }
+    card.classList.add("is-transitioning");
+    setTimeout(() => {
+      showAuthView(nextView);
+      card.classList.remove("is-transitioning");
+    }, 240);
+  };
+
+  requestAnimationFrame(animate);
+})();
+
+$("l-to-signup").onclick = e => { e.preventDefault(); window._switchAuthLiquid("signup"); };
+$("l-to-signin").onclick = e => { e.preventDefault(); window._switchAuthLiquid("login"); };
 
 $("b-login").onclick = () => auth("/login");
 $("b-reg").onclick = () => auth("/register");
