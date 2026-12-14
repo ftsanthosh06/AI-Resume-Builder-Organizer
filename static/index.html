@@ -6,92 +6,134 @@
   <title>ResumeForge — Templates &amp; AI Resume Builder</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="scroll-progress" aria-hidden="true"></div>
-  <!-- Landing Page -->
-  <section id="landing">
-    <div class="ambient-bg" aria-hidden="true">
-      <canvas id="bg-fx-canvas"></canvas>
-      <div class="dot-grid-overlay"></div>
-      <div class="orb orb-1" data-parallax="0.12"></div>
-      <div class="orb orb-2" data-parallax="-0.09"></div>
-      <div class="orb orb-3" data-parallax="0.06"></div>
-      <svg class="hero-grid-svg" data-parallax="0.04" viewBox="0 0 1200 600" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M0 120 Q 300 40 600 120 T 1200 120" stroke="currentColor" stroke-width="1" stroke-dasharray="6 6" opacity="0.22"/>
-        <path d="M0 320 Q 400 420 800 280 T 1200 340" stroke="currentColor" stroke-width="1.2" opacity="0.16"/>
-        <circle cx="980" cy="140" r="110" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6" opacity="0.18"/>
-      </svg>
-    </div>
-    <nav class="land-nav">
-      <div class="brand">ResumeForge</div>
-      <div class="land-links">
-        <a href="#land-templates">Templates</a>
-        <a href="#land-features">CV &amp; ATS</a>
-        <button id="b-land-login" class="ghost">Log in</button>
-        <button id="b-land-start">Start Building</button>
+  <!-- Post-Login Landing Page (bitwip.fr/en inspired) -->
+  <section id="landing" hidden>
+    <header id="bw-nav" class="bw-nav">
+      <div class="bw-nav-bar">
+        <a href="#" class="bw-logo" id="b-bw-home">ResumeForge<span class="bw-dot">.</span></a>
+        <nav class="bw-nav-right" aria-label="Primary">
+          <div class="bw-nav-item" data-bw-item="templates">
+            <button type="button" class="bw-link" data-bw-drop="templates" aria-expanded="false">Templates <span class="bw-chev">▾</span></button>
+          </div>
+          <div class="bw-nav-item" data-bw-item="cv">
+            <button type="button" class="bw-link" data-bw-drop="cv" aria-expanded="false">Curriculum Vitae <span class="bw-chev">▾</span></button>
+          </div>
+          <a href="#" class="bw-link" data-go="ats">ATS Screening</a>
+          <a href="#" class="bw-link" data-go="dashboard">My Resumes</a>
+          <a href="#" class="bw-link" id="b-land-logout">Log out</a>
+          <button id="b-land-start" class="bw-btn">
+            <span class="bw-btn-label">Open Builder</span>
+            <span class="bw-btn-ico">→</span>
+          </button>
+        </nav>
       </div>
-    </nav>
+      <!-- Dropdown Panel -->
+      <div id="bw-dropdown" class="bw-sub" hidden>
+        <div class="bw-sub-col-lead">
+          <p id="bw-sub-lead"></p>
+          <a href="#" id="bw-sub-all" class="bw-sub-all">View all →</a>
+        </div>
+        <div id="bw-sub-items" class="bw-sub-items"></div>
+      </div>
+    </header>
 
-    <div class="hero">
-      <div class="hero-copy">
-        <span class="pill-badge">Modern · Executive · Academic CV · ATS-Ready Templates</span>
-        <h1>Build a standout, ATS-ready resume &amp; CV in minutes.</h1>
-        <p class="lead">Choose from executive, modern, two-column, and Curriculum Vitae (CV) templates, customize colors and typography in real time, run ATS screening, and export print-ready PDFs—no sign-up required to start.</p>
-        <div class="hero-cta">
-          <button id="b-hero-start" class="btn-lg">Start Building</button>
-          <button id="b-hero-auth" class="ghost btn-lg">Sign in / Create account</button>
+    <!-- Dark Editorial Hero -->
+    <div class="bw-hero">
+      <div id="bw-toast" class="bw-toast" role="status" hidden></div>
+      <div class="bw-hero-inner">
+        <p class="bw-eyebrow">The AI resume &amp; CV studio where</p>
+        <div id="bw-stage" class="bw-stage">
+          <div class="bw-line1">
+            <span class="bw-word">CAREER</span>
+            <div class="bw-card-stack" id="b-bw-card-go" title="Open Live Editor">
+              <span class="bw-plate p-green"></span>
+              <span class="bw-plate p-lemon"></span>
+              <span class="bw-plate p-papaya"></span>
+              <span class="bw-plate p-lavender"></span>
+              <div class="bw-showcard">
+                <div class="bw-showcard-tag">LIVE STUDIO</div>
+                <div class="bw-showcard-title">Resume &amp; CV</div>
+                <div class="bw-showcard-meta">ATS-Ready · PDF</div>
+              </div>
+            </div>
+            <span class="bw-word">MEETS</span>
+          </div>
+          <div class="bw-line2">
+            <span class="bw-display-serif">PRECISION</span>
+            <span class="bw-star" aria-hidden="true">✳</span>
+          </div>
         </div>
-        <div class="hero-stats">
-          <span>9+ Resume &amp; CV Templates</span>
-          <span>Guest Mode ATS Screening</span>
-          <span>A4 &amp; US Letter PDF</span>
+        <div class="bw-hero-actions">
+          <button id="b-hero-start" class="bw-btn bw-btn-lg">
+            <span class="bw-btn-label">Launch Resume Builder</span>
+            <span class="bw-btn-ico">→</span>
+          </button>
+          <button id="b-hero-ats" class="bw-ghost-pill">Run ATS Screening</button>
         </div>
       </div>
-      <div class="hero-preview-wrap">
+      <div class="bw-strip">
+        <a href="#" data-go="templates"><span>01</span> RESUME TEMPLATES</a>
+        <a href="#" data-go="cv"><span>02</span> ACADEMIC &amp; EXEC CV</a>
+        <a href="#" data-go="ats"><span>03</span> ATS SCREENING</a>
+        <a href="#" data-go="dashboard"><span>04</span> MY RESUMES</a>
+        <a href="#" data-go="editor"><span>05</span> LIVE A4 / LETTER PDF</a>
+      </div>
+    </div>
+
+    <!-- Warm Cream Editorial Showcase Section -->
+    <div class="bw-cream-section">
+      <div class="bw-cream-head reveal">
+        <div>
+          <span class="pill-badge">Signed-in Studio · Instant Export</span>
+          <h2>Crafted templates &amp; interactive preview.</h2>
+          <p class="sub">Switch between Resume and Curriculum Vitae layouts anytime without re-typing your content.</p>
+        </div>
         <div class="sample-switcher">
-          <span>Interactive Preview:</span>
           <button class="chip-btn on" data-sample-tpl="wps-executive">Executive</button>
           <button class="chip-btn" data-sample-tpl="kickresume-modern">Modern Banner</button>
           <button class="chip-btn" data-sample-tpl="canva-twocol">Two-Column</button>
           <button class="chip-btn" data-sample-tpl="cv-academic">Academic CV</button>
         </div>
+      </div>
+      <div class="bw-preview-panel reveal">
         <div id="land-sample-canvas" class="paper-mini"></div>
       </div>
-    </div>
 
-    <div id="land-templates" class="land-section reveal">
-      <h2>Professional Resume &amp; CV Templates</h2>
-      <p class="sub">Switch layouts anytime without re-typing your content.</p>
-      <div id="land-tpl-grid" class="tpl-grid"></div>
-    </div>
+      <div id="land-templates" class="land-section reveal">
+        <h2>Professional Resume &amp; CV Templates</h2>
+        <p class="sub">Pick a layout below to jump straight into the split-screen editor.</p>
+        <div id="land-tpl-grid" class="tpl-grid"></div>
+      </div>
 
-    <div id="land-features" class="land-section features-grid">
-      <div class="feat-card reveal" style="--delay:0ms">
-        <h3>Split-Screen Live Editor</h3>
-        <p>Collapsible sections with repeatable Experience, Education, and Project cards plus drag-and-drop reordering.</p>
-      </div>
-      <div class="feat-card reveal" style="--delay:90ms">
-        <h3>Real-Time A4 &amp; Letter Canvas</h3>
-        <p>Zoom controls, page-break indicators, and instant font, accent color, and spacing tweaks.</p>
-      </div>
-      <div class="feat-card reveal" style="--delay:180ms">
-        <h3>One-Click PDF &amp; Share Links</h3>
-        <p>Export print-ready PDFs or toggle a public shareable link directly from your dashboard.</p>
+      <div id="land-features" class="land-section features-grid">
+        <div class="feat-card reveal" style="--delay:0ms">
+          <h3>Split-Screen Live Editor</h3>
+          <p>Collapsible sections with repeatable Experience, Education, and Project cards plus drag-and-drop reordering.</p>
+        </div>
+        <div class="feat-card reveal" style="--delay:90ms">
+          <h3>Real-Time A4 &amp; Letter Canvas</h3>
+          <p>Zoom controls, page-break indicators, and instant font, accent color, and spacing tweaks.</p>
+        </div>
+        <div class="feat-card reveal" style="--delay:180ms">
+          <h3>ATS Screening &amp; Share Links</h3>
+          <p>Upload PDF, DOCX, or TXT files for instant ATS scoring, or toggle a public shareable link.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- Auth Section (Liquid Wave Split Card) -->
-  <section id="auth" hidden>
+  <!-- Auth Section (First Screen — No Guest Mode) -->
+  <section id="auth">
     <div class="auth-stage-bg" aria-hidden="true">
       <div class="stage-circle sc-1"></div>
       <div class="stage-circle sc-2"></div>
     </div>
     <div class="auth-shell">
-      <button id="b-auth-home" class="ghost btn-sm auth-exit-pill">✕ Exit to Home</button>
       <div id="auth-split-card" class="auth-split-card mode-signin">
         <canvas id="auth-liquid-canvas" aria-hidden="true"></canvas>
 
@@ -195,7 +237,6 @@
         <button class="nav-tab" data-nav="editor">Editor</button>
       </nav>
       <span id="who" class="who-label"></span>
-      <button id="b-guest-auth" class="ghost" hidden>Sign in to Save</button>
       <button id="b-out" class="ghost">Log out</button>
     </header>
     <div id="app-toast" class="toast" role="status" hidden></div>
@@ -238,7 +279,7 @@
       <div class="view-head">
         <div>
           <h2>ATS Screening &amp; Optimizer</h2>
-          <p class="sub">Screen your Resume or Curriculum Vitae (CV) against any job description—available in both Guest Mode and signed-in accounts.</p>
+          <p class="sub">Screen your Resume or Curriculum Vitae (CV) against any job description by editor content, file upload, or pasted text.</p>
         </div>
         <button class="ghost btn-sm exit-btn" data-exit="landing" title="Exit to Home">✕ Exit</button>
       </div>

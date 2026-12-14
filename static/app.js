@@ -291,18 +291,8 @@ async function startWithTemplate(tpl) {
   const base = normalizeResumeData(sample);
   base._style = { template: tpl.id, accent_color: tpl.accent, font: tpl.font, spacing: "normal", page_size: "A4" };
   const docLabel = tpl.kind === "cv" ? "CV" : "Resume";
-  if (isGuest || $("app").hidden) {
-    enterGuestWorkspace();
-    rid = null;
-    $("title").value = `${tpl.name} ${docLabel}`;
-    editorData = base;
-    renderEditorForm();
-    renderCanvas();
-    showWorkspaceView("editor");
-    showToast(`Started with ${tpl.name} template (Guest mode).`);
-    return;
-  }
   const { id } = await api("/resumes", "POST", { title: `${tpl.name} ${docLabel}`, data: base });
+  await enterWorkspace("editor");
   await openResume(id);
   showToast(`Created ${docLabel.toLowerCase()} using ${tpl.name}.`);
 }
@@ -791,22 +781,7 @@ $("b-copy-share").onclick = async () => {
   $("share-feedback").textContent = "Share link copied to clipboard!";
 };
 
-/* --- Guest Mode --- */
-function saveGuestDraft() {
-  localStorage.setItem("rf_guest_draft", JSON.stringify({ title: $("title").value, data: editorData }));
-}
-function enterGuestWorkspace() {
-  isGuest = true;
-  showTopScreen("app");
-  $("who").textContent = "Guest Mode";
-  $("b-guest-auth").hidden = false;
-  $("b-out").hidden = true;
-  renderTemplatesGallery("all");
-  renderCVGallery();
-  loadDashboard();
-}
-
-/* --- Auth & Navigation --- */
+/* --- Auth & Post-Login Landing / Workspace Flow (No Guest Mode) --- */
 let currentResetToken = new URLSearchParams(location.search).get("reset_token") || "";
 const shareTokenParam = new URLSearchParams(location.search).get("share") || "";
 
@@ -841,19 +816,43 @@ window.openAuth = () => {
   if (window._drawAuthLiquid) window._drawAuthLiquid();
 };
 
-async function enter(name, welcomeMsg = "") {
+async function enterLanding(name, welcomeMsg = "") {
   isGuest = false;
   currentUser = name;
   setAuthFeedback();
+  showTopScreen("landing");
+  const toastEl = $("bw-toast");
+  if (toastEl) {
+    if (welcomeMsg) {
+      toastEl.textContent = welcomeMsg;
+      toastEl.hidden = false;
+      setTimeout(() => { toastEl.hidden = true; }, 5000);
+    } else {
+      toastEl.hidden = true;
+    }
+  }
+  window.scrollTo(0, 0);
+}
+
+async function enterWorkspace(view = "templates") {
+  isGuest = false;
   showTopScreen("app");
-  $("who").textContent = name;
-  $("b-guest-auth").hidden = true;
+  $("who").textContent = currentUser;
   $("b-out").hidden = false;
-  showToast(welcomeMsg);
   renderTemplatesGallery("all");
   renderCVGallery();
-  showWorkspaceView("templates");
+  showWorkspaceView(view);
   await loadDashboard();
+  if (view === "editor") {
+    if (rid) await openResume(rid);
+    else if (resumesCache.length) await openResume(resumesCache[0].id);
+    else {
+      editorData = normalizeResumeData(SAMPLE_RESUME);
+      $("title").value = "My Resume";
+      renderEditorForm();
+      renderCanvas();
+    }
+  }
 }
 
 async function auth(path) {
@@ -867,7 +866,7 @@ async function auth(path) {
     const msg = isReg
       ? `Account created successfully! Welcome, ${j.name}.`
       : `Logged in successfully! Welcome back, ${j.name}.`;
-    await enter(j.name, msg);
+    await enterLanding(j.name, msg);
   } catch (e) { setAuthFeedback(e.message); }
 }
 
@@ -1011,31 +1010,23 @@ $("l-to-signin").onclick = e => { e.preventDefault(); window._switchAuthLiquid("
 $("b-login").onclick = () => auth("/login");
 $("b-reg").onclick = () => auth("/register");
 $("b-out").onclick = async () => { await api("/logout", "POST"); location.href = "/"; };
-$("b-guest-auth").onclick = () => openAuth();
-$("b-auth-home").onclick = () => showTopScreen("landing");
-$("b-land-login").onclick = () => openAuth();
-$("b-hero-auth").onclick = () => openAuth();
-$("b-land-start").onclick = () => { enterGuestWorkspace(); showWorkspaceView("templates"); };
-$("b-hero-start").onclick = () => {
-  enterGuestWorkspace();
-  const saved = localStorage.getItem("rf_guest_draft");
-  if (saved) {
-    try {
-      const p = JSON.parse(saved);
-      $("title").value = p.title || "My Resume";
-      editorData = normalizeResumeData(p.data);
-    } catch {}
-  } else {
-    $("title").value = "My Resume";
-    editorData = normalizeResumeData(SAMPLE_RESUME);
-  }
-  renderEditorForm();
-  renderCanvas();
-  showWorkspaceView("editor");
-};
-$("b-brand-home").onclick = () => showWorkspaceView("templates");
+if ($("b-land-logout")) $("b-land-logout").onclick = async e => { e.preventDefault(); await api("/logout", "POST"); location.href = "/"; };
+$("b-land-start").onclick = () => enterWorkspace("templates");
+$("b-hero-start").onclick = () => enterWorkspace("editor");
+if ($("b-hero-ats")) $("b-hero-ats").onclick = () => enterWorkspace("ats");
+if ($("b-bw-card-go")) $("b-bw-card-go").onclick = () => enterWorkspace("editor");
+if ($("b-bw-home")) $("b-bw-home").onclick = e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+$("b-brand-home").onclick = () => showTopScreen("landing");
 
 document.addEventListener("click", e => {
+  const goEl = e.target.closest("[data-go]");
+  if (goEl) {
+    e.preventDefault();
+    const dd = $("bw-dropdown");
+    if (dd) dd.hidden = true;
+    enterWorkspace(goEl.dataset.go);
+    return;
+  }
   const exitBtn = e.target.closest("[data-exit]");
   if (!exitBtn) return;
   const target = exitBtn.dataset.exit;
@@ -1085,11 +1076,11 @@ $("b-reset").onclick = async () => {
 $("b-pub-print").onclick = () => window.print();
 $("b-pub-home").onclick = () => { location.href = "/"; };
 
-function initMotionEffects() {
+function initBitwipLanding() {
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const progressBar = $("scroll-progress");
+  const nav = $("bw-nav");
 
-  // Scroll progress bar & subtle parallax
   const updateScroll = () => {
     const landingVisible = !$("landing").hidden;
     if (progressBar) {
@@ -1097,16 +1088,86 @@ function initMotionEffects() {
       const pct = landingVisible ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
       progressBar.style.width = `${pct}%`;
     }
-    if (!reduced && landingVisible) {
-      const y = window.scrollY;
-      document.querySelectorAll("[data-parallax]").forEach(el => {
-        const speed = parseFloat(el.dataset.parallax || "0");
-        el.style.transform = `translate3d(0, ${(y * speed).toFixed(1)}px, 0)`;
-      });
+    if (nav && landingVisible) {
+      nav.classList.toggle("is-pill", window.scrollY > 60);
     }
   };
   window.addEventListener("scroll", updateScroll, { passive: true });
   updateScroll();
+
+  // Bitwip dropdown menus
+  const DROPDOWNS = {
+    templates: {
+      lead: "Corporate, modern, two-column, and ATS-friendly resume layouts ready to customize and export.",
+      go: "templates",
+      allLabel: "View all resume templates →",
+      items: [
+        { title: "Executive Classic", sub: "Corporate top-bar header with crisp dividers", go: "templates" },
+        { title: "Modern Banner", sub: "Full-bleed header banner with skill pills", go: "templates" },
+        { title: "Creative Two-Column", sub: "Sidebar layout for skills and highlights", go: "templates" }
+      ]
+    },
+    cv: {
+      lead: "Comprehensive Curriculum Vitae (CV) templates tailored for academic, research, and executive careers.",
+      go: "cv",
+      allLabel: "View all CV templates →",
+      items: [
+        { title: "Academic CV", sub: "Double-ruled header for research & teaching", go: "cv" },
+        { title: "Executive CV", sub: "Bold accent bar for leadership history", go: "cv" },
+        { title: "Research & Technical CV", sub: "Two-column layout for publications & grants", go: "cv" }
+      ]
+    }
+  };
+
+  const dd = $("bw-dropdown");
+  const closeDropdown = () => {
+    if (dd) dd.hidden = true;
+    document.querySelectorAll("[data-bw-drop]").forEach(b => b.setAttribute("aria-expanded", "false"));
+  };
+  document.querySelectorAll("[data-bw-drop]").forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const key = btn.dataset.bwDrop;
+      const isOpen = !dd.hidden && dd.dataset.active === key;
+      closeDropdown();
+      if (isOpen) return;
+      const cfg = DROPDOWNS[key];
+      dd.dataset.active = key;
+      $("bw-sub-lead").textContent = cfg.lead;
+      $("bw-sub-all").textContent = cfg.allLabel;
+      $("bw-sub-all").dataset.go = cfg.go;
+      $("bw-sub-items").innerHTML = cfg.items.map(it =>
+        `<a href="#" class="bw-sub-item" data-go="${it.go}"><strong>${esc(it.title)}</strong><span>${esc(it.sub)}</span></a>`
+      ).join("");
+      btn.setAttribute("aria-expanded", "true");
+      dd.hidden = false;
+    };
+  });
+  document.addEventListener("click", e => {
+    if (dd && !dd.hidden && !e.target.closest("#bw-nav")) closeDropdown();
+  });
+
+  // Cursor-tracking radial fill on .bw-btn
+  document.querySelectorAll(".bw-btn").forEach(btn => {
+    btn.addEventListener("mousemove", e => {
+      const r = btn.getBoundingClientRect();
+      btn.style.setProperty("--bx", `${e.clientX - r.left}px`);
+      btn.style.setProperty("--by", `${e.clientY - r.top}px`);
+    });
+  });
+
+  // 3D parallax tilt on .bw-stage
+  const stage = $("bw-stage");
+  const hero = document.querySelector(".bw-hero");
+  if (stage && hero && !reduced) {
+    hero.addEventListener("mousemove", e => {
+      const r = hero.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width - 0.5;
+      const ny = (e.clientY - r.top) / r.height - 0.5;
+      stage.style.transform = `perspective(1600px) rotateX(${(-ny * 5).toFixed(2)}deg) rotateY(${(nx * 6).toFixed(2)}deg)`;
+    });
+    hero.addEventListener("mouseleave", () => { stage.style.transform = ""; });
+  }
 
   // Scroll-reveal choreography
   document.querySelectorAll("#land-tpl-grid .tpl-card").forEach((card, i) => {
@@ -1122,79 +1183,15 @@ function initMotionEffects() {
           io.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    }, { threshold: 0.12, rootMargin: "0px 0px -30px 0px" });
     reveals.forEach(el => io.observe(el));
   } else {
     reveals.forEach(el => el.classList.add("in-view"));
   }
-
-  // 3D tilt on hero preview card
-  const heroWrap = document.querySelector(".hero-preview-wrap");
-  if (heroWrap && !reduced) {
-    heroWrap.addEventListener("mousemove", e => {
-      const r = heroWrap.getBoundingClientRect();
-      const nx = (e.clientX - r.left) / r.width - 0.5;
-      const ny = (e.clientY - r.top) / r.height - 0.5;
-      heroWrap.style.transform = `perspective(1000px) rotateX(${(-ny * 4.5).toFixed(2)}deg) rotateY(${(nx * 5.5).toFixed(2)}deg) translateY(-4px)`;
-    });
-    heroWrap.addEventListener("mouseleave", () => { heroWrap.style.transform = ""; });
-  }
-
-  // Interactive aurora / bokeh canvas
-  const canvas = $("bg-fx-canvas");
-  if (!canvas || reduced) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  let w = 0, h = 0;
-  const pointer = { x: 0.5, y: 0.35, tx: 0.5, ty: 0.35 };
-  const particles = Array.from({ length: 24 }, (_, i) => ({
-    x: Math.random(), y: Math.random(),
-    r: 1.5 + (i % 4) * 1.1,
-    vx: (Math.random() - 0.5) * 0.00025,
-    vy: (Math.random() - 0.5) * 0.00025,
-    hue: i % 3 === 0 ? "234,185,73" : "15,61,66"
-  }));
-  const resize = () => {
-    w = canvas.width = window.innerWidth;
-    h = canvas.height = window.innerHeight;
-  };
-  window.addEventListener("resize", resize);
-  resize();
-  window.addEventListener("mousemove", e => {
-    pointer.tx = e.clientX / Math.max(1, w);
-    pointer.ty = e.clientY / Math.max(1, h);
-  }, { passive: true });
-
-  const tick = () => {
-    if (!$("landing").hidden) {
-      ctx.clearRect(0, 0, w, h);
-      pointer.x += (pointer.tx - pointer.x) * 0.05;
-      pointer.y += (pointer.ty - pointer.y) * 0.05;
-      const gx = pointer.x * w, gy = pointer.y * h;
-      const grad = ctx.createRadialGradient(gx, gy, 10, gx, gy, Math.min(w, h) * 0.45);
-      grad.addColorStop(0, "rgba(21, 94, 99, 0.11)");
-      grad.addColorStop(0.5, "rgba(234, 185, 73, 0.06)");
-      grad.addColorStop(1, "rgba(244, 242, 235, 0)");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      particles.forEach(p => {
-        p.x = (p.x + p.vx + 1) % 1;
-        p.y = (p.y + p.vy + 1) % 1;
-        const px = p.x * w, py = p.y * h;
-        ctx.beginPath();
-        ctx.arc(px, py, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${p.hue}, 0.24)`;
-        ctx.fill();
-      });
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
 }
 
 initLanding();
-initMotionEffects();
+initBitwipLanding();
 
 if (shareTokenParam) {
   showTopScreen("public");
@@ -1216,5 +1213,11 @@ if (shareTokenParam) {
     .then(() => { $("b-reset").disabled = false; })
     .catch(e => setAuthFeedback(e.message));
 } else {
-  api("/me").then(j => enter(j.name)).catch(() => showTopScreen("landing"));
+  api("/me")
+    .then(j => enterLanding(j.name))
+    .catch(() => {
+      showTopScreen("auth");
+      showAuthView("login");
+      if (window._drawAuthLiquid) window._drawAuthLiquid();
+    });
 }
