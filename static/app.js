@@ -897,11 +897,11 @@ document.querySelectorAll(".pw-toggle").forEach(btn => {
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     const g = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.32, r * 0.08, cx, cy, r);
-    g.addColorStop(0, "#7dd3fc");
-    g.addColorStop(0.45, "#2563eb");
-    g.addColorStop(1, "#0f2e8a");
+    g.addColorStop(0, "#93C5FD");
+    g.addColorStop(0.45, "#1B3B6F");
+    g.addColorStop(1, "#0E2144");
     ctx.fillStyle = g;
-    ctx.shadowColor = "rgba(8, 25, 78, 0.35)";
+    ctx.shadowColor = "rgba(10, 20, 48, 0.42)";
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 8;
     ctx.fill();
@@ -916,9 +916,9 @@ document.querySelectorAll(".pw-toggle").forEach(btn => {
     const rows = 44;
     const rowH = h / rows;
     const grad = ctx.createLinearGradient(0, 0, w * 0.65, h);
-    grad.addColorStop(0, "#2563EB");
-    grad.addColorStop(0.55, "#1D4ED8");
-    grad.addColorStop(1, "#1E3A8A");
+    grad.addColorStop(0, "#275299");
+    grad.addColorStop(0.55, "#1B3B6F");
+    grad.addColorStop(1, "#10254A");
 
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -1176,17 +1176,45 @@ function initBitwipLanding() {
     });
   });
 
-  // 3D parallax tilt on .bw-stage
+  // 3D parallax tilt on .bw-stage + reactive center card stack & showreel cycling
   const stage = $("bw-stage");
   const hero = document.querySelector(".bw-hero");
+  const cardStack = $("b-bw-card-go");
+  const plates = cardStack ? Array.from(cardStack.querySelectorAll(".bw-plate")) : [];
+  const basePlates = [
+    { x: -12, y: 9, r: -9 },
+    { x: -6, y: 4, r: -4 },
+    { x: 9, y: -4, r: 8 },
+    { x: 13, y: 7, r: 14 }
+  ];
   if (stage && hero && !reduced) {
     hero.addEventListener("mousemove", e => {
       const r = hero.getBoundingClientRect();
       const nx = (e.clientX - r.left) / r.width - 0.5;
       const ny = (e.clientY - r.top) / r.height - 0.5;
       stage.style.transform = `perspective(1600px) rotateX(${(-ny * 5).toFixed(2)}deg) rotateY(${(nx * 6).toFixed(2)}deg)`;
+      plates.forEach((pl, idx) => {
+        const d = parseFloat(pl.dataset.depth || "1") * 18;
+        const b = basePlates[idx] || { x: 0, y: 0, r: 0 };
+        pl.style.transform = `translate3d(${(b.x + nx * d).toFixed(1)}px, ${(b.y + ny * d).toFixed(1)}px, 0) rotate(${(b.r + nx * 8).toFixed(1)}deg)`;
+      });
     });
-    hero.addEventListener("mouseleave", () => { stage.style.transform = ""; });
+    hero.addEventListener("mouseleave", () => {
+      stage.style.transform = "";
+      plates.forEach(pl => { pl.style.transform = ""; });
+    });
+  }
+
+  // Showreel slide cycling on center card stack
+  const slides = Array.from(document.querySelectorAll(".bw-showcard-slide"));
+  if (slides.length > 1 && !reduced) {
+    let slideIdx = 0;
+    setInterval(() => {
+      if ($("landing").hidden) return;
+      slides[slideIdx].classList.remove("on");
+      slideIdx = (slideIdx + 1) % slides.length;
+      slides[slideIdx].classList.add("on");
+    }, 2400);
   }
 
   // Scroll-reveal choreography
