@@ -1081,6 +1081,11 @@ function initBitwipLanding() {
   const progressBar = $("scroll-progress");
   const nav = $("bw-nav");
 
+  const heroTrack = $("bw-hero-track");
+  const heroExpand = $("bw-hero-expand");
+  const heroInner = document.querySelector(".bw-hero-inner");
+  const manifesto = $("bw-manifesto");
+
   const updateScroll = () => {
     const landingVisible = !$("landing").hidden;
     if (progressBar) {
@@ -1090,6 +1095,21 @@ function initBitwipLanding() {
     }
     if (nav && landingVisible) {
       nav.classList.toggle("is-pill", window.scrollY > 60);
+    }
+    if (!reduced && landingVisible && heroTrack && heroExpand && heroInner && manifesto) {
+      const span = Math.max(1, heroTrack.offsetHeight - window.innerHeight);
+      const p = Math.min(1, Math.max(0, window.scrollY / span));
+      const scale = 1 + p * 12.5;
+      const rot = 4 * (1 - Math.min(1, p * 2.2));
+      heroExpand.style.opacity = p > 0.02 ? Math.min(1, p * 3) : 0;
+      heroExpand.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(2)}) rotate(${rot.toFixed(2)}deg)`;
+      const heroFade = Math.max(0, 1 - p * 3.2);
+      heroInner.style.opacity = heroFade;
+      heroInner.style.transform = `translateY(${(-p * 60).toFixed(1)}px)`;
+      heroInner.style.pointerEvents = heroFade < 0.15 ? "none" : "auto";
+      const manOpacity = p > 0.25 ? Math.min(1, (p - 0.25) * 2.6) : 0;
+      manifesto.style.opacity = manOpacity;
+      manifesto.style.transform = `translateY(${((1 - manOpacity) * 28).toFixed(1)}px)`;
     }
   };
   window.addEventListener("scroll", updateScroll, { passive: true });
