@@ -1016,7 +1016,7 @@ $("b-hero-start").onclick = () => enterWorkspace("editor");
 if ($("b-hero-ats")) $("b-hero-ats").onclick = () => enterWorkspace("ats");
 if ($("b-bw-card-go")) $("b-bw-card-go").onclick = () => enterWorkspace("editor");
 if ($("b-bw-home")) $("b-bw-home").onclick = e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); };
-$("b-brand-home").onclick = () => showTopScreen("landing");
+$("b-brand-home").onclick = e => { e.preventDefault(); showTopScreen("landing"); };
 
 document.addEventListener("click", e => {
   const goEl = e.target.closest("[data-go]");
@@ -1086,8 +1086,10 @@ function initBitwipLanding() {
   const heroInner = document.querySelector(".bw-hero-inner");
   const manifesto = $("bw-manifesto");
 
+  const appNav = $("app-header");
   const updateScroll = () => {
     const landingVisible = !$("landing").hidden;
+    const appVisible = !$("app").hidden;
     if (progressBar) {
       const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const pct = landingVisible ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
@@ -1095,6 +1097,9 @@ function initBitwipLanding() {
     }
     if (nav && landingVisible) {
       nav.classList.toggle("is-pill", window.scrollY > 60);
+    }
+    if (appNav && appVisible) {
+      appNav.classList.toggle("is-pill", window.scrollY > 40);
     }
     if (!reduced && landingVisible && heroTrack && heroExpand && heroInner && manifesto) {
       const span = Math.max(1, heroTrack.offsetHeight - window.innerHeight);

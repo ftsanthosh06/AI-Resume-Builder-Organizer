@@ -244,23 +244,28 @@
     </div>
   </section>
 
-  <!-- Logged-in / Guest Workspace -->
+  <!-- Signed-in Workspace -->
   <section id="app" hidden>
     <div class="app-liquid-bg" aria-hidden="true">
-      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="#1464d2" fill-opacity="0.10" d="M0,160L80,176C160,192,320,224,480,213.3C640,203,800,149,960,138.7C1120,128,1280,160,1360,176L1440,192L1440,320L0,320Z"></path></svg>
-      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="#38a6ff" fill-opacity="0.09" d="M0,224L90,208C180,192,360,160,540,170.7C720,181,900,235,1080,240C1260,245,1350,203,1440,181.3L1440,320L0,320Z"></path></svg>
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="#2C1B12" fill-opacity="0.05" d="M0,160L80,176C160,192,320,224,480,213.3C640,203,800,149,960,138.7C1120,128,1280,160,1360,176L1440,192L1440,320L0,320Z"></path></svg>
+      <svg viewBox="0 0 1440 320" preserveAspectRatio="none"><path fill="#1B3B6F" fill-opacity="0.06" d="M0,224L90,208C180,192,360,160,540,170.7C720,181,900,235,1080,240C1260,245,1350,203,1440,181.3L1440,320L0,320Z"></path></svg>
     </div>
-    <header class="app-header">
-      <strong class="brand-sm" id="b-brand-home">ResumeForge</strong>
-      <nav class="app-nav">
-        <button class="nav-tab on" data-nav="templates">Templates</button>
-        <button class="nav-tab" data-nav="cv">Curriculum Vitae (CV)</button>
-        <button class="nav-tab" data-nav="ats">ATS Screening</button>
-        <button class="nav-tab" data-nav="dashboard">My Resumes</button>
-        <button class="nav-tab" data-nav="editor">Editor</button>
-      </nav>
-      <span id="who" class="who-label"></span>
-      <button id="b-out" class="ghost">Log out</button>
+    <header id="app-header" class="bw-nav app-bw-nav">
+      <div class="bw-nav-bar">
+        <a href="#" class="bw-logo" id="b-brand-home">ResumeForge<span class="bw-dot">.</span></a>
+        <nav class="bw-nav-right app-nav" aria-label="Workspace">
+          <button class="bw-link nav-tab on" data-nav="templates">Templates</button>
+          <button class="bw-link nav-tab" data-nav="cv">Curriculum Vitae (CV)</button>
+          <button class="bw-link nav-tab" data-nav="ats">ATS Screening</button>
+          <button class="bw-link nav-tab" data-nav="dashboard">My Resumes</button>
+          <button class="bw-link nav-tab" data-nav="editor">Editor</button>
+          <span id="who" class="who-label"></span>
+          <button id="b-out" class="bw-btn">
+            <span class="bw-btn-label">Log out</span>
+            <span class="bw-btn-ico">→</span>
+          </button>
+        </nav>
+      </div>
     </header>
     <div id="app-toast" class="toast" role="status" hidden></div>
 
@@ -421,10 +426,10 @@
   <!-- Public Share View -->
   <section id="public-view" hidden>
     <div class="public-bar">
-      <strong>ResumeForge</strong>
+      <strong class="bw-logo">ResumeForge<span class="bw-dot">.</span></strong>
       <span id="pub-title">Shared Resume</span>
       <div class="row">
-        <button id="b-pub-print">Print / Save PDF</button>
+        <button id="b-pub-print" class="bw-btn"><span class="bw-btn-label">Print / Save PDF</span><span class="bw-btn-ico">→</span></button>
         <button id="b-pub-home" class="ghost">✕ Exit</button>
       </div>
     </div>
