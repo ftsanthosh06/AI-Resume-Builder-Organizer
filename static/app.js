@@ -250,14 +250,39 @@ function showTopScreen(name) {
   $("public-view").hidden = name !== "public";
 }
 
+function updateNavSlider(activeTab) {
+  const slider = $("app-nav-slider");
+  if (!slider || !activeTab) return;
+  if (activeTab.offsetWidth === 0) return;
+  slider.style.width = `${activeTab.offsetWidth}px`;
+  slider.style.transform = `translate3d(${activeTab.offsetLeft}px, -50%, 0)`;
+  slider.style.opacity = "1";
+}
+
 function showWorkspaceView(view) {
   $("view-templates").hidden = view !== "templates";
   $("view-cv").hidden = view !== "cv";
   $("view-ats").hidden = view !== "ats";
   $("view-dashboard").hidden = view !== "dashboard";
   $("view-editor").hidden = view !== "editor";
-  document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("on", t.dataset.nav === view));
+  let activeTab = null;
+  document.querySelectorAll(".nav-tab").forEach(t => {
+    const isCurrent = t.dataset.nav === view;
+    t.classList.toggle("on", isCurrent);
+    if (isCurrent) {
+      t.setAttribute("aria-current", "page");
+      activeTab = t;
+    } else {
+      t.removeAttribute("aria-current");
+    }
+  });
+  requestAnimationFrame(() => updateNavSlider(activeTab));
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
+window.addEventListener("resize", () => {
+  const cur = document.querySelector(".nav-tab[aria-current='page']");
+  if (cur && !$("app").hidden) updateNavSlider(cur);
+});
 
 /* --- Templates Gallery & CV Gallery --- */
 function renderTemplatesGallery(cat = "all") {
@@ -1145,9 +1170,30 @@ function initBitwipLanding() {
   };
 
   const dd = $("bw-dropdown");
+  const bwSlider = $("bw-nav-slider");
+  const bwLinksWrap = $("bw-nav-links");
+  const moveBwSlider = el => {
+    if (!bwSlider || !el || el.offsetWidth === 0) return;
+    const item = el.closest(".bw-nav-item") || el;
+    bwSlider.style.width = `${item.offsetWidth}px`;
+    bwSlider.style.transform = `translate3d(${item.offsetLeft}px, -50%, 0)`;
+    bwSlider.style.opacity = "1";
+  };
+  if (bwLinksWrap && bwSlider) {
+    bwLinksWrap.querySelectorAll(".bw-link").forEach(lnk => {
+      lnk.addEventListener("mouseenter", () => moveBwSlider(lnk));
+      lnk.addEventListener("focus", () => moveBwSlider(lnk));
+    });
+    bwLinksWrap.addEventListener("mouseleave", () => {
+      const openBtn = bwLinksWrap.querySelector("[aria-expanded='true']");
+      if (openBtn) moveBwSlider(openBtn);
+      else bwSlider.style.opacity = "0";
+    });
+  }
   const closeDropdown = () => {
     if (dd) dd.hidden = true;
     document.querySelectorAll("[data-bw-drop]").forEach(b => b.setAttribute("aria-expanded", "false"));
+    if (bwSlider) bwSlider.style.opacity = "0";
   };
   document.querySelectorAll("[data-bw-drop]").forEach(btn => {
     btn.onclick = e => {
