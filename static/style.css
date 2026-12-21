@@ -36,7 +36,7 @@ input:focus,textarea:focus,select:focus{
   outline:none;border-color:var(--teal-2);
   box-shadow:0 0 0 4px rgba(15,61,66,.1);
 }
-label{display:block;font-weight:600;margin-top:.55rem;font-size:.86rem;color:#273b3e}
+label{display:block;font-weight:600;margin-top:.55rem;font-size:.86rem;color:#4A2E20}
 
 /* Awwwards-grade Buttons */
 button{
@@ -163,7 +163,7 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 }
 .bw-btn::after{display:none}
 .bw-btn:hover::before{transform:translate(-50%,-50%) scale(1)}
-.bw-btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(217,107,39,.38)}
+.bw-btn:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(27,59,111,.38)}
 .bw-btn-label,.bw-btn-ico{position:relative;z-index:1}
 .bw-btn-ico{
   width:28px;height:28px;border-radius:50%;background:#1A110B;color:#fff;
@@ -199,7 +199,7 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
   text-decoration:none;color:#fff;background:rgba(255,255,255,.05);
   border:1px solid transparent;transition:background .2s,border-color .2s;
 }
-.bw-sub-item:hover{background:rgba(255,255,255,.12);border-color:rgba(217,107,39,.55)}
+.bw-sub-item:hover{background:rgba(255,255,255,.12);border-color:rgba(39,82,153,.65)}
 .bw-sub-item strong{display:block;font-size:.92rem}
 .bw-sub-item span{display:block;font-size:.8rem;color:rgba(244,236,225,.68)}
 
@@ -232,8 +232,8 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 .bw-toast{
   position:relative;z-index:4;
   max-width:520px;margin:0 auto .8rem;padding:.5rem 1rem;border-radius:999px;
-  background:rgba(217,107,39,.18);border:1px solid rgba(217,107,39,.5);
-  color:#fde2d1;font-size:.86rem;font-weight:600;text-align:center;
+  background:rgba(39,82,153,.28);border:1px solid rgba(147,197,253,.45);
+  color:#F5EFE6;font-size:.86rem;font-weight:600;text-align:center;
 }
 .bw-hero-inner{position:relative;z-index:3;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1.2rem 0;will-change:opacity,transform}
 .bw-eyebrow{font-size:1.02rem;font-weight:500;color:rgba(244,236,225,.85);margin:0 0 1.2rem}
@@ -342,6 +342,8 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 @media(max-width:960px){
   .bw-strip{grid-template-columns:repeat(2,1fr)}
   .bw-sub{grid-template-columns:1fr}
+  .app-bw-nav .bw-nav-bar{height:auto;padding:.55rem 1rem;border-radius:18px;flex-wrap:wrap;gap:.5rem}
+  .app-nav{flex-wrap:wrap;gap:.65rem}
 }
 
 /* Auth — 60% Cream | 30% Espresso Brown | 10% Navy Blue Liquid Wave */
