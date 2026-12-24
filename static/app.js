@@ -1295,14 +1295,21 @@ function initToucanBot() {
   const toggleBtn = $("b-toucan-toggle");
   const closeBtn = $("b-toucan-close");
   const expandBtn = $("b-toucan-expand");
+  const resetBtn = $("b-toucan-reset");
   const panel = $("toucan-panel");
   const msgsEl = $("toucan-messages");
   const form = $("toucan-form");
   const input = $("toucan-input");
+  const sendBtn = $("b-toucan-send");
   if (!toggleBtn || !panel || !msgsEl) return;
 
   let greeted = false;
   let isThinking = false;
+  const setBusy = busy => {
+    isThinking = busy;
+    if (sendBtn) sendBtn.disabled = busy;
+  };
+
   const addMsg = (html, who = "bot") => {
     const div = document.createElement("div");
     div.className = `toco-msg ${who}`;
@@ -1314,27 +1321,41 @@ function initToucanBot() {
 
   const replyLikeChatGPT = html => {
     if (isThinking) return;
-    isThinking = true;
+    setBusy(true);
     const thinking = addMsg(
-      `<span class="toco-thinking" aria-label="Toco is thinking"><span class="toco-dot"></span><span class="toco-dot"></span><span class="toco-dot"></span></span>`,
+      `<span class="toco-thinking" aria-label="Toco is thinking"><span class="toco-dot"></span><span class="toco-dot"></span><span class="toco-dot"></span><span>Toco is thinking…</span></span>`,
       "bot"
     );
     setTimeout(() => {
       thinking.remove();
-      const msgDiv = addMsg("", "bot");
+      const msgDiv = addMsg(
+        `<div class="toco-msg-meta"><span>Toco Studio AI</span><button type="button" class="toco-copy-btn" hidden>Copy</button></div><div class="toco-msg-body"></div>`,
+        "bot"
+      );
+      const bodyEl = msgDiv.querySelector(".toco-msg-body");
+      const copyBtn = msgDiv.querySelector(".toco-copy-btn");
       const tokens = html.match(/<[^>]+>|[^<\s]+\s*/g) || [html];
       let idx = 0;
       const step = () => {
         if (idx >= tokens.length) {
-          isThinking = false;
+          setBusy(false);
+          if (copyBtn) copyBtn.hidden = false;
+          if (input) input.focus();
           return;
         }
-        msgDiv.innerHTML += tokens[idx++];
+        bodyEl.innerHTML += tokens[idx++];
         msgsEl.scrollTop = msgsEl.scrollHeight;
-        setTimeout(step, 22);
+        setTimeout(step, 18);
       };
       step();
-    }, 650);
+    }, 620);
+  };
+
+  const greet = () => {
+    replyLikeChatGPT(
+      `Welcome! I'm <strong>Toco</strong> 🦜, your personal Resume &amp; CV coach. ` +
+      `Tell me your target role or tap a quick prompt below—I'll thoughtfully review your resume, suggest what to add or gently trim, and recommend tailored models both inside and beyond ResumeForge.`
+    );
   };
 
   const openPanel = () => {
@@ -1342,10 +1363,7 @@ function initToucanBot() {
     toggleBtn.setAttribute("aria-expanded", "true");
     if (!greeted) {
       greeted = true;
-      replyLikeChatGPT(
-        `Hi there! I'm <strong>Toco</strong> 🦜, your friendly AI resume &amp; CV buddy. ` +
-        `Tell me your target role or tap a button below—I'll think through your resume, suggest what to add or trim, and recommend models both inside and beyond ResumeForge!`
-      );
+      greet();
     }
   };
 
@@ -1356,22 +1374,36 @@ function initToucanBot() {
 
   toggleBtn.onclick = () => (panel.hidden ? openPanel() : closePanel());
   if (closeBtn) closeBtn.onclick = closePanel;
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      if (isThinking) return;
+      msgsEl.innerHTML = "";
+      greeted = true;
+      greet();
+    };
+  }
   if (expandBtn) {
     expandBtn.onclick = () => {
       const expanded = panel.classList.toggle("is-expanded");
       expandBtn.textContent = expanded ? "⤡" : "⤢";
-      expandBtn.title = expanded ? "Restore window" : "Expand window";
+      expandBtn.title = expanded ? "Restore window" : "Full-screen view";
     };
   }
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !panel.hidden) {
+      if (panel.classList.contains("is-expanded")) expandBtn && expandBtn.click();
+      else closePanel();
+    }
+  });
 
   const reviewResumePolite = () => {
     syncFlatStrings();
     const d = editorData;
     const hasAny = Boolean((d.name || d.objective || d.experience || d.skills || d.projects).trim());
     if (!hasAny) {
-      addMsg(
+      replyLikeChatGPT(
         `It looks like you haven't opened a resume in the editor yet—no worries at all! ` +
-        `Whenever you open or create one, I'll happily read through it and share gentle ideas on what to add or trim.`
+        `Pick any template from <strong>Templates</strong> or <strong>Curriculum Vitae</strong>, and I'll happily read through your draft and share gentle ideas on what to add or trim.`
       );
       return;
     }
@@ -1380,38 +1412,54 @@ function initToucanBot() {
     const praise = [];
 
     if ((d.objective || "").trim().split(/\s+/).filter(Boolean).length >= 12) {
-      praise.push("Your summary gives a clear introduction.");
+      praise.push("Your summary gives a clear, confident introduction.");
     } else {
-      adds.push("Consider adding a warm 2-sentence <strong>Summary</strong> naming your target role and top strength.");
+      adds.push("Consider adding a crisp 2-sentence <strong>Summary</strong> naming your target role and top strength.");
     }
     if ((d.skills || "").split(",").filter(x => x.trim()).length >= 5) {
-      praise.push("You have a nice set of skills listed.");
+      praise.push("You have a strong, scannable set of skills listed.");
     } else {
-      adds.push("Try adding <strong>5–8 core skills</strong> (comma-separated) so ATS scanners spot your strengths.");
+      adds.push("Try adding <strong>5–8 core skills</strong> (comma-separated) so ATS scanners recognize your expertise.");
     }
     if (!/\d/.test(`${d.experience || ""} ${d.projects || ""}`)) {
-      adds.push("Adding 1–2 gentle numbers (like <em>\"improved speed by 25%\"</em> or <em>\"served 500+ users\"</em>) helps your work shine.");
+      adds.push("Adding 1–2 measurable numbers (like <em>\"improved speed by 25%\"</em> or <em>\"served 500+ users\"</em>) helps your achievements stand out.");
     } else {
-      praise.push("Great job including measurable results!");
+      praise.push("Great job including measurable results and impact!");
     }
     if (!(d.projects || "").trim()) {
-      adds.push("Adding at least <strong>1 project</strong> is a wonderful way to show hands-on skills.");
+      adds.push("Adding at least <strong>1 project</strong> is a wonderful way to demonstrate hands-on skills.");
     }
     if ((d.objective || "").length > 360) {
-      trims.push("Your summary is a little long—trimming it to 2–3 crisp lines makes it easier for busy recruiters to read.");
+      trims.push("Your summary is a little long—trimming it to 2–3 crisp lines makes it effortless for busy recruiters to scan.");
     }
     if (/references available|curriculum vitae|resume/i.test(d.objective || "")) {
-      trims.push("You can safely remove phrases like <em>\"References available upon request\"</em> to save space for your achievements.");
+      trims.push("You can safely remove phrases like <em>\"References available upon request\"</em> to save room for your achievements.");
     }
     if (!trims.length) {
-      trims.push("Your length looks balanced! Just double-check for any repeated words or older hobbies you no longer need.");
+      trims.push("Your overall length looks well-balanced! Just watch for any repeated words or older school hobbies you no longer need.");
     }
 
-    let html = `Here is a friendly check-up on your resume 🌟:`;
+    let html = `Here is a warm check-up on your resume 🌟:`;
     if (praise.length) html += `<br><strong>What's working well:</strong><ul>${praise.map(p => `<li>${p}</li>`).join("")}</ul>`;
     if (adds.length) html += `<strong>Helpful things to add:</strong><ul>${adds.map(a => `<li>${a}</li>`).join("")}</ul>`;
     html += `<strong>Gentle things you could trim:</strong><ul>${trims.map(t => `<li>${t}</li>`).join("")}</ul>`;
     replyLikeChatGPT(html);
+  };
+
+  const draftSummary = (topic = "") => {
+    syncFlatStrings();
+    const skills = (editorData.skills || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, 4).join(", ") || "problem-solving, modern tools, and cross-functional teamwork";
+    let role = "Software & Product Specialist";
+    if (/data|ml|ai|analyst/.test(topic)) role = "Data & AI Specialist";
+    else if (/design|ui|ux/.test(topic)) role = "Product & UI/UX Designer";
+    else if (/frontend|react|web/.test(topic)) role = "Frontend Engineer";
+    else if (/backend|api|python|java/.test(topic)) role = "Backend Engineer";
+    else if (/intern|fresher|student/.test(topic)) role = "Motivated Computer Science Graduate";
+
+    replyLikeChatGPT(
+      `Here is a polished, ATS-friendly Summary draft you can copy &amp; customize:<br><br>` +
+      `<em>"${role} with hands-on experience in ${esc(skills)}. Proven track record of delivering reliable solutions, improving workflows, and collaborating with teams to achieve measurable results."</em>`
+    );
   };
 
   const suggestModels = (topic = "") => {
@@ -1439,7 +1487,7 @@ function initToucanBot() {
 
   const giveTips = () => {
     replyLikeChatGPT(
-      `Here are a few kind, practical tips ✨:<ul>` +
+      `Here are a few kind, high-impact tips ✨:<ul>` +
       `<li><strong>Add:</strong> Action verbs (<em>Built, Designed, Led</em>), measurable outcomes, and role-specific skills.</li>` +
       `<li><strong>Remove:</strong> Full street addresses, unrelated old jobs, or generic filler phrases.</li>` +
       `<li><strong>Keep it concise:</strong> 1 page for most resumes, 2+ pages for Academic CVs.</li></ul>`
@@ -1447,12 +1495,24 @@ function initToucanBot() {
   };
 
   panel.addEventListener("click", async e => {
+    const copyBtn = e.target.closest(".toco-copy-btn");
+    if (copyBtn) {
+      const bodyEl = copyBtn.closest(".toco-msg")?.querySelector(".toco-msg-body");
+      if (bodyEl) {
+        await navigator.clipboard.writeText(bodyEl.innerText.trim()).catch(() => {});
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+      }
+      return;
+    }
     const chip = e.target.closest("[data-toco]");
     if (chip) {
+      if (isThinking) return;
       const act = chip.dataset.toco;
       addMsg(esc(chip.textContent.trim()), "user");
       if (act === "review") reviewResumePolite();
       else if (act === "models") suggestModels();
+      else if (act === "summary") draftSummary();
       else if (act === "tips") giveTips();
       return;
     }
@@ -1465,12 +1525,12 @@ function initToucanBot() {
         editorData._style.accent_color = tpl.accent;
         editorData._style.font = tpl.font;
         renderCanvas();
-        addMsg(`Applied <strong>${esc(tpl.name)}</strong> to your live canvas! You look great in this layout 🦜.`);
+        replyLikeChatGPT(`Applied <strong>${esc(tpl.name)}</strong> to your live canvas! You look great in this layout 🦜.`);
       } else if (!$("auth").hidden) {
-        addMsg(`Please sign in first, and I'll open <strong>${esc(tpl.name)}</strong> right away for you!`);
+        replyLikeChatGPT(`Please sign in first, and I'll open <strong>${esc(tpl.name)}</strong> right away for you!`);
       } else {
         await startWithTemplate(tpl);
-        addMsg(`Opened <strong>${esc(tpl.name)}</strong> in the editor for you!`);
+        replyLikeChatGPT(`Opened <strong>${esc(tpl.name)}</strong> in the editor for you!`);
       }
     }
   });
@@ -1478,20 +1538,22 @@ function initToucanBot() {
   if (form) {
     form.onsubmit = e => {
       e.preventDefault();
+      if (isThinking) return;
       const q = (input.value || "").trim();
       if (!q) return;
       input.value = "";
       addMsg(esc(q), "user");
       const low = q.toLowerCase();
-      if (/model|template|layout|design|cv|fresher|intern|senior|exec/.test(low)) suggestModels(low);
+      if (/summary|objective|bio|intro/.test(low)) draftSummary(low);
+      else if (/model|template|layout|design|cv|fresher|intern|senior|exec/.test(low)) suggestModels(low);
       else if (/review|check|score|my resume|look/.test(low)) reviewResumePolite();
       else if (/add|remove|trim|delete|tip|improve/.test(low)) giveTips();
       else if (/thank|hi|hello|hey/.test(low)) {
         replyLikeChatGPT(`You're very welcome! 🦜 I'm always cheering you on—just tap <strong>Review my resume</strong> or tell me your target role anytime.`);
       } else {
         replyLikeChatGPT(
-          `Great question! Based on <em>"${esc(q)}"</em>, I'd recommend tailoring your top Summary and Skills to mirror the exact keywords in your target job description, and keeping bullet points focused on results. ` +
-          `Tap <strong>Review my resume</strong> or <strong>Suggest a model</strong> if you'd like specific picks!`
+          `Great question! Based on <em>"${esc(q)}"</em>, I'd recommend tailoring your top Summary and Skills to mirror the exact keywords in your target job description, and framing bullets as <em>Action + Metric + Result</em>. ` +
+          `Tap <strong>Draft a summary</strong>, <strong>Review my resume</strong>, or <strong>Suggest a model</strong> for tailored suggestions!`
         );
       }
     };

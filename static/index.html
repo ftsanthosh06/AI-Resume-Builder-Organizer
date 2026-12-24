@@ -522,27 +522,44 @@
     <div id="toucan-panel" class="toucan-panel" role="dialog" aria-label="Toco the Toucan Resume Helper" hidden>
       <div class="toucan-head">
         <div class="toucan-head-id">
-          <span class="toucan-mini-ico" aria-hidden="true">🦜</span>
+          <span class="toucan-mini-avatar" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="20" cy="20" r="19" fill="#F5EFE6" stroke="#275299" stroke-width="1.8"/>
+              <path d="M11 31C11 21 15 14 21 14C26 14 28 18 28 24V32H11V31Z" fill="#2C1B12"/>
+              <path d="M16 17C20 17 23 20 23 25C23 28 21 31 19 32H14C13 27 14 21 16 17Z" fill="#F5EFE6"/>
+              <path d="M23 15C30 14 36 17 37 22C33 24 27 23 23 21Z" fill="#F59E0B"/>
+              <path d="M32 17C35 18 36.5 20 37 22C35 23 33.5 23 32 22.5Z" fill="#D96B27"/>
+              <circle cx="20.5" cy="17.5" r="2.2" fill="#93C5FD"/>
+              <circle cx="20.8" cy="17.5" r="1.2" fill="#0B0B0B"/>
+            </svg>
+          </span>
           <div>
-            <strong>Toco · AI Resume Helper</strong>
-            <small>Polite tips &amp; template suggestions</small>
+            <strong>Toco Studio AI <span class="toucan-live-dot" title="Online"></span></strong>
+            <small>Polite Career Coach · Resume &amp; CV</small>
           </div>
         </div>
         <div class="toucan-head-actions">
-          <button type="button" id="b-toucan-expand" class="ghost btn-sm toucan-ico-btn" aria-label="Expand AI window" title="Expand window">⤢</button>
+          <button type="button" id="b-toucan-reset" class="ghost btn-sm toucan-ico-btn" aria-label="New conversation" title="New conversation">↺</button>
+          <button type="button" id="b-toucan-expand" class="ghost btn-sm toucan-ico-btn" aria-label="Expand AI window" title="Full-screen view">⤢</button>
           <button type="button" id="b-toucan-close" class="ghost btn-sm toucan-ico-btn" aria-label="Close helper" title="Close">✕</button>
         </div>
       </div>
       <div id="toucan-messages" class="toucan-messages"></div>
-      <div class="toucan-quick">
-        <button type="button" class="toucan-chip" data-toco="review">✨ Review my resume</button>
-        <button type="button" class="toucan-chip" data-toco="models">🎨 Suggest a model</button>
-        <button type="button" class="toucan-chip" data-toco="tips">📝 Add / Remove tips</button>
+      <div class="toucan-composer-wrap">
+        <div class="toucan-quick">
+          <button type="button" class="toucan-chip" data-toco="review">✨ Review my resume</button>
+          <button type="button" class="toucan-chip" data-toco="models">🎨 Suggest a model</button>
+          <button type="button" class="toucan-chip" data-toco="summary">✍️ Draft a summary</button>
+          <button type="button" class="toucan-chip" data-toco="tips">📝 Add / Remove tips</button>
+        </div>
+        <form id="toucan-form" class="toucan-form">
+          <input id="toucan-input" type="text" placeholder="Ask Toco for tailored resume advice or role tips..." autocomplete="off">
+          <button type="submit" id="b-toucan-send" class="toucan-send-btn" aria-label="Send message">
+            <span>Send</span>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10h13M11 4l6 6-6 6"/></svg>
+          </button>
+        </form>
       </div>
-      <form id="toucan-form" class="toucan-form">
-        <input id="toucan-input" type="text" placeholder="Ask Toco for friendly resume advice..." autocomplete="off">
-        <button type="submit" id="b-toucan-send" class="btn-sm">Send</button>
-      </form>
     </div>
 
     <button type="button" id="b-toucan-toggle" class="toucan-fab" aria-expanded="false" aria-label="Open Toco AI Resume Helper">
