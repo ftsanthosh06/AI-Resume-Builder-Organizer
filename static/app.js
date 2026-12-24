@@ -1372,7 +1372,7 @@ function initToucanBot() {
       );
       const bodyEl = msgDiv.querySelector(".toco-msg-body");
       const copyBtn = msgDiv.querySelector(".toco-copy-btn");
-      const tokens = html.match(/<[^>]+>|[^<\s]+\s*/g) || [html];
+      const tokens = html.match(/<(?:ul|ol)\b[^>]*>[\s\S]*?<\/(?:ul|ol)>|<div\b[^>]*>[\s\S]*?<\/div>|<[^>]+>|[^<\s]+\s*/gi) || [html];
       let idx = 0;
       const step = () => {
         if (idx >= tokens.length) {
@@ -1383,7 +1383,7 @@ function initToucanBot() {
         }
         bodyEl.innerHTML += tokens[idx++];
         msgsEl.scrollTop = msgsEl.scrollHeight;
-        setTimeout(step, 16);
+        setTimeout(step, 26);
       };
       step();
     }, 520);

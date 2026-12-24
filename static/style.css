@@ -200,12 +200,12 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 .bw-sub-item span{display:block;font-size:.8rem;color:rgba(244,236,225,.68)}
 
 /* Scroll-Driven Espresso Brown Hero */
-.bw-hero-track{position:relative;min-height:210svh}
+.bw-hero-track{position:relative;min-height:200svh}
 .bw-hero{
-  position:sticky;top:0;height:100svh;overflow:hidden;
+  position:sticky;top:0;min-height:100svh;overflow:hidden;
   display:flex;flex-direction:column;justify-content:space-between;
-  padding:88px 2rem 0;
-  background:radial-gradient(circle at 50% 42%,#332116 0%,#1A110B 72%);
+  padding:82px 2rem 0;
+  background:radial-gradient(circle at 50% 42%,#3D261A 0%,#2C1B12 72%);
 }
 .bw-hero-expand{
   position:absolute;left:50%;top:48%;width:168px;height:172px;
@@ -281,60 +281,64 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 
 /* Bottom Hairline Strip */
 .bw-strip{
-  position:relative;z-index:3;
+  position:relative;z-index:5;
   max-width:1360px;width:100%;margin:0 auto;
-  border-top:1px solid rgba(244,236,225,.16);
+  border-top:1px solid rgba(245,239,230,.18);
   display:grid;grid-template-columns:repeat(5,1fr);gap:.6rem;
-  padding:1.05rem 0;
+  padding:.95rem 0 1.15rem;
 }
 .bw-strip a{
-  color:#F4ECE1;text-decoration:none;font-size:.78rem;font-weight:700;letter-spacing:.06em;
+  color:#F5EFE6;text-decoration:none;font-size:.78rem;font-weight:700;letter-spacing:.06em;
   display:flex;align-items:center;justify-content:center;gap:.45rem;
   transition:opacity .2s;
 }
-.bw-strip a span{color:var(--bw-papaye);font-variant-numeric:tabular-nums}
-.bw-strip a:hover{opacity:.75}
+.bw-strip a span{color:#93C5FD;font-variant-numeric:tabular-nums}
+.bw-strip a:hover{opacity:.8}
 
-/* Warm Oat Cream Below-the-Fold Section */
+/* Below-the-Fold Section — Same 60% Brown | 30% Cream | 10% Navy Theme */
 .bw-cream-section{
-  position:relative;z-index:4;margin-top:-28px;
-  background:var(--bw-cream);color:var(--bw-ink);
-  border-radius:32px 32px 0 0;padding:4rem 2rem 3rem;
-  box-shadow:0 -20px 50px rgba(10,6,3,.28);
+  position:relative;z-index:4;margin-top:0;
+  background:linear-gradient(180deg,#2C1B12 0%,#1E120C 100%);
+  color:#F5EFE6;
+  border-top:1px solid rgba(245,239,230,.14);
+  padding:4rem 2rem 5rem;
 }
 .bw-cream-head{
   max-width:1280px;margin:0 auto 1.5rem;
   display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;flex-wrap:wrap;
 }
-.bw-cream-head h2,.bw-cream-section .land-section h2{font-size:2rem;color:#2C1B12}
-.bw-cream-section .sub{color:#6B574A}
+.bw-cream-head h2,.bw-cream-section .land-section h2{font-size:2rem;color:#F5EFE6}
+.bw-cream-section .sub{color:rgba(245,239,230,.82)}
 .bw-cream-section .use-tpl-btn{background:linear-gradient(135deg,#1B3B6F,#275299);box-shadow:0 8px 20px -6px rgba(27,59,111,.42)}
 .pill-badge{
-  display:inline-flex;align-items:center;background:#fff;border:1px solid #DFD2C3;
-  color:#1B3B6F;padding:.28rem .8rem;border-radius:999px;font-size:.78rem;font-weight:700;margin-bottom:.65rem;
+  display:inline-flex;align-items:center;background:#1B3B6F;border:1px solid rgba(245,239,230,.24);
+  color:#F5EFE6;padding:.28rem .8rem;border-radius:999px;font-size:.78rem;font-weight:700;margin-bottom:.65rem;
 }
 .bw-preview-panel{
   max-width:1280px;margin:0 auto 3.5rem;
-  background:#fff;border:1px solid #DFD2C3;border-radius:18px;padding:1.25rem;
-  box-shadow:var(--shadow-md);
+  background:#F5EFE6;border:1px solid #DFD2C3;border-radius:18px;padding:1.25rem;
+  box-shadow:0 22px 50px rgba(10,5,2,.38);
 }
 .sample-switcher{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
 .chip-btn{
-  background:#fff;color:#2C1B12;border:1.5px solid #DFD2C3;
+  background:#F5EFE6;color:#2C1B12;border:1.5px solid #DFD2C3;
   padding:.34rem .85rem;border-radius:999px;font-size:.82rem;font-weight:600;box-shadow:none;
 }
 .chip-btn::after{display:none}
 .chip-btn:hover:not(:disabled){border-color:#1B3B6F;transform:translateY(-1px)}
 .chip-btn.on{background:#1B3B6F;color:#F5EFE6;border-color:#1B3B6F}
-.paper-mini{background:#fff;border-radius:10px;border:1px solid #DFD2C3;padding:1.2rem;min-height:360px;overflow:hidden}
+.paper-mini{background:#fff;border-radius:10px;border:1px solid #DFD2C3;padding:1.2rem;min-height:360px;overflow:hidden;color:#1f2937}
 .land-section{max-width:1280px;margin:0 auto 3.5rem;scroll-margin-top:88px}
 .features-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.3rem}
 .feat-card{
-  background:#fff;border:1px solid #DFD2C3;border-radius:16px;padding:1.35rem;
-  box-shadow:var(--shadow-sm);transition:transform .25s var(--ease),box-shadow .25s var(--ease);
+  background:#F5EFE6;border:1px solid #DFD2C3;border-radius:16px;padding:1.35rem;
+  color:#2C1B12;box-shadow:0 16px 36px rgba(10,5,2,.28);transition:transform .25s var(--ease),box-shadow .25s var(--ease);
 }
-.feat-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-md)}
+.feat-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
 .feat-card h3{margin:0 0 .45rem;font-size:1.1rem;color:#2C1B12}
+.bw-cream-section .tpl-card{background:#F5EFE6;border-color:#DFD2C3;color:#2C1B12}
+.bw-cream-section .tpl-card h3{color:#2C1B12}
+.bw-cream-section .tpl-card p{color:#6B574A}
 @media(max-width:960px){
   .bw-strip{grid-template-columns:repeat(2,1fr)}
   .bw-sub{grid-template-columns:1fr}
@@ -771,8 +775,18 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 }
 .toco-copy-btn::after{display:none}
 .toco-copy-btn:hover{background:#1B3B6F;color:#F5EFE6;border-color:#1B3B6F;transform:none;box-shadow:none}
-.toco-msg ul{margin:.4rem 0 .2rem;padding-left:1.15rem}
-.toco-msg li{margin:.24rem 0}
+.toco-msg ul,.toco-msg ol{
+  margin:.55rem 0 .25rem;
+  padding:.65rem .9rem .65rem 1.85rem;
+  background:#FAF6F0;
+  border:1.5px solid #DFD2C3;
+  border-radius:12px;
+  display:flex;flex-direction:column;gap:.4rem;
+  list-style-type:disc;list-style-position:outside;
+  box-sizing:border-box;width:100%;
+}
+.toco-msg ol{list-style-type:decimal}
+.toco-msg li{margin:0;padding-left:.15rem;line-height:1.48}
 .toco-tpl-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.55rem}
 .toco-tpl-btn{
   background:#E3EAF6;color:#1B3B6F;border:1px solid rgba(27,59,111,.28);
