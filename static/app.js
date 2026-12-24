@@ -1289,8 +1289,171 @@ function initBitwipLanding() {
   }
 }
 
+function initToucanBot() {
+  const toggleBtn = $("b-toucan-toggle");
+  const closeBtn = $("b-toucan-close");
+  const panel = $("toucan-panel");
+  const msgsEl = $("toucan-messages");
+  const form = $("toucan-form");
+  const input = $("toucan-input");
+  if (!toggleBtn || !panel || !msgsEl) return;
+
+  let greeted = false;
+  const addMsg = (html, who = "bot") => {
+    const div = document.createElement("div");
+    div.className = `toco-msg ${who}`;
+    div.innerHTML = html;
+    msgsEl.appendChild(div);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+  };
+
+  const openPanel = () => {
+    panel.hidden = false;
+    toggleBtn.setAttribute("aria-expanded", "true");
+    if (!greeted) {
+      greeted = true;
+      addMsg(
+        `Hi there! I'm <strong>Toco</strong> 🦜, your friendly resume &amp; CV buddy. ` +
+        `I'm here to help you gently polish your resume and pick the best model—never harsh, always encouraging!`
+      );
+    }
+  };
+
+  const closePanel = () => {
+    panel.hidden = true;
+    toggleBtn.setAttribute("aria-expanded", "false");
+  };
+
+  toggleBtn.onclick = () => (panel.hidden ? openPanel() : closePanel());
+  if (closeBtn) closeBtn.onclick = closePanel;
+
+  const reviewResumePolite = () => {
+    syncFlatStrings();
+    const d = editorData;
+    const hasAny = Boolean((d.name || d.objective || d.experience || d.skills || d.projects).trim());
+    if (!hasAny) {
+      addMsg(
+        `It looks like you haven't opened a resume in the editor yet—no worries at all! ` +
+        `Whenever you open or create one, I'll happily read through it and share gentle ideas on what to add or trim.`
+      );
+      return;
+    }
+    const adds = [];
+    const trims = [];
+    const praise = [];
+
+    if ((d.objective || "").trim().split(/\s+/).filter(Boolean).length >= 12) {
+      praise.push("Your summary gives a clear introduction.");
+    } else {
+      adds.push("Consider adding a warm 2-sentence <strong>Summary</strong> naming your target role and top strength.");
+    }
+    if ((d.skills || "").split(",").filter(x => x.trim()).length >= 5) {
+      praise.push("You have a nice set of skills listed.");
+    } else {
+      adds.push("Try adding <strong>5–8 core skills</strong> (comma-separated) so ATS scanners spot your strengths.");
+    }
+    if (!/\d/.test(`${d.experience || ""} ${d.projects || ""}`)) {
+      adds.push("Adding 1–2 gentle numbers (like <em>\"improved speed by 25%\"</em> or <em>\"served 500+ users\"</em>) helps your work shine.");
+    } else {
+      praise.push("Great job including measurable results!");
+    }
+    if (!(d.projects || "").trim()) {
+      adds.push("Adding at least <strong>1 project</strong> is a wonderful way to show hands-on skills.");
+    }
+    if ((d.objective || "").length > 360) {
+      trims.push("Your summary is a little long—trimming it to 2–3 crisp lines makes it easier for busy recruiters to read.");
+    }
+    if (/references available|curriculum vitae|resume/i.test(d.objective || "")) {
+      trims.push("You can safely remove phrases like <em>\"References available upon request\"</em> to save space for your achievements.");
+    }
+    if (!trims.length) {
+      trims.push("Your length looks balanced! Just double-check for any repeated words or older hobbies you no longer need.");
+    }
+
+    let html = `Here is a friendly check-up on your resume 🌟:`;
+    if (praise.length) html += `<br><strong>What's working well:</strong><ul>${praise.map(p => `<li>${p}</li>`).join("")}</ul>`;
+    if (adds.length) html += `<strong>Helpful things to add:</strong><ul>${adds.map(a => `<li>${a}</li>`).join("")}</ul>`;
+    html += `<strong>Gentle things you could trim:</strong><ul>${trims.map(t => `<li>${t}</li>`).join("")}</ul>`;
+    addMsg(html);
+  };
+
+  const suggestModels = () => {
+    const picks = [
+      { id: "wps-executive", label: "Executive Classic (Corporate)" },
+      { id: "kickresume-modern", label: "Modern Banner (Standout)" },
+      { id: "canva-twocol", label: "Creative Two-Column" },
+      { id: "ats-classic", label: "ATS Standard (Parser-Safe)" },
+      { id: "cv-academic", label: "Academic CV" }
+    ];
+    addMsg(
+      `Here are some wonderful resume &amp; CV models you can try! Click any model below to preview or apply it:` +
+      `<div class="toco-tpl-actions">${picks.map(p => `<button type="button" class="toco-tpl-btn" data-toco-tpl="${p.id}">${esc(p.label)}</button>`).join("")}</div>`
+    );
+  };
+
+  const giveTips = () => {
+    addMsg(
+      `Here are a few kind, practical tips ✨:<ul>` +
+      `<li><strong>Add:</strong> Action verbs (<em>Built, Designed, Led</em>), measurable outcomes, and role-specific skills.</li>` +
+      `<li><strong>Remove:</strong> Full street addresses, unrelated old jobs, or generic filler phrases.</li>` +
+      `<li><strong>Keep it concise:</strong> 1 page for most resumes, 2+ pages for Academic CVs.</li></ul>`
+    );
+  };
+
+  panel.addEventListener("click", async e => {
+    const chip = e.target.closest("[data-toco]");
+    if (chip) {
+      const act = chip.dataset.toco;
+      addMsg(esc(chip.textContent.trim()), "user");
+      if (act === "review") reviewResumePolite();
+      else if (act === "models") suggestModels();
+      else if (act === "tips") giveTips();
+      return;
+    }
+    const tplBtn = e.target.closest("[data-toco-tpl]");
+    if (tplBtn) {
+      const tpl = TEMPLATES.find(t => t.id === tplBtn.dataset.tocoTpl);
+      if (!tpl) return;
+      if (!$("app").hidden && !$("view-editor").hidden) {
+        editorData._style.template = tpl.id;
+        editorData._style.accent_color = tpl.accent;
+        editorData._style.font = tpl.font;
+        renderCanvas();
+        addMsg(`Applied <strong>${esc(tpl.name)}</strong> to your live canvas! You look great in this layout 🦜.`);
+      } else if (!$("auth").hidden) {
+        addMsg(`Please sign in first, and I'll open <strong>${esc(tpl.name)}</strong> right away for you!`);
+      } else {
+        await startWithTemplate(tpl);
+        addMsg(`Opened <strong>${esc(tpl.name)}</strong> in the editor for you!`);
+      }
+    }
+  });
+
+  if (form) {
+    form.onsubmit = e => {
+      e.preventDefault();
+      const q = (input.value || "").trim();
+      if (!q) return;
+      input.value = "";
+      addMsg(esc(q), "user");
+      const low = q.toLowerCase();
+      if (/model|template|layout|design|cv/.test(low)) suggestModels();
+      else if (/review|check|score|my resume|look/.test(low)) reviewResumePolite();
+      else if (/add|remove|trim|delete|tip|improve/.test(low)) giveTips();
+      else if (/thank|hi|hello|hey/.test(low)) {
+        addMsg(`You're very welcome! 🦜 I'm always cheering you on—just tap <strong>Review my resume</strong> or <strong>Suggest a model</strong> anytime.`);
+      } else {
+        addMsg(
+          `I'd love to help with that! You can tap <strong>Review my resume</strong> for tailored add/remove ideas, or <strong>Suggest a model</strong> to explore layouts.`
+        );
+      }
+    };
+  }
+}
+
 initLanding();
 initBitwipLanding();
+initToucanBot();
 
 if (shareTokenParam) {
   showTopScreen("public");
