@@ -697,8 +697,11 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
   transition:width .28s var(--ease),max-height .28s var(--ease);
   animation:popIn .24s var(--ease) both;
 }
-.toucan-panel.is-expanded{width:min(680px,calc(100vw - 32px));max-height:78vh}
-.toucan-panel.is-expanded .toucan-messages{max-height:54vh}
+.toucan-panel.is-expanded{
+  position:fixed;inset:12px;width:auto;height:calc(100vh - 24px);max-height:none;z-index:90;
+  border-radius:16px;
+}
+.toucan-panel.is-expanded .toucan-messages{max-height:none;flex:1}
 .toucan-head{
   display:flex;justify-content:space-between;align-items:center;gap:.6rem;
   padding:.8rem 1rem;background:#2C1B12;color:#F5EFE6;
