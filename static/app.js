@@ -1294,6 +1294,7 @@ function initBitwipLanding() {
 function initToucanBot() {
   const toggleBtn = $("b-toucan-toggle");
   const closeBtn = $("b-toucan-close");
+  const expandBtn = $("b-toucan-expand");
   const panel = $("toucan-panel");
   const msgsEl = $("toucan-messages");
   const form = $("toucan-form");
@@ -1355,6 +1356,13 @@ function initToucanBot() {
 
   toggleBtn.onclick = () => (panel.hidden ? openPanel() : closePanel());
   if (closeBtn) closeBtn.onclick = closePanel;
+  if (expandBtn) {
+    expandBtn.onclick = () => {
+      const expanded = panel.classList.toggle("is-expanded");
+      expandBtn.textContent = expanded ? "⤡" : "⤢";
+      expandBtn.title = expanded ? "Restore window" : "Expand window";
+    };
+  }
 
   const reviewResumePolite = () => {
     syncFlatStrings();
