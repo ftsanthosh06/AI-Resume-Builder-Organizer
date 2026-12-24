@@ -248,6 +248,8 @@ function showTopScreen(name) {
   $("auth").hidden = name !== "auth";
   $("app").hidden = name !== "app";
   $("public-view").hidden = name !== "public";
+  const bot = $("toucan-bot");
+  if (bot) bot.hidden = (name === "auth" || name === "public");
 }
 
 function updateNavSlider(activeTab) {
@@ -1299,12 +1301,39 @@ function initToucanBot() {
   if (!toggleBtn || !panel || !msgsEl) return;
 
   let greeted = false;
+  let isThinking = false;
   const addMsg = (html, who = "bot") => {
     const div = document.createElement("div");
     div.className = `toco-msg ${who}`;
     div.innerHTML = html;
     msgsEl.appendChild(div);
     msgsEl.scrollTop = msgsEl.scrollHeight;
+    return div;
+  };
+
+  const replyLikeChatGPT = html => {
+    if (isThinking) return;
+    isThinking = true;
+    const thinking = addMsg(
+      `<span class="toco-thinking" aria-label="Toco is thinking"><span class="toco-dot"></span><span class="toco-dot"></span><span class="toco-dot"></span></span>`,
+      "bot"
+    );
+    setTimeout(() => {
+      thinking.remove();
+      const msgDiv = addMsg("", "bot");
+      const tokens = html.match(/<[^>]+>|[^<\s]+\s*/g) || [html];
+      let idx = 0;
+      const step = () => {
+        if (idx >= tokens.length) {
+          isThinking = false;
+          return;
+        }
+        msgDiv.innerHTML += tokens[idx++];
+        msgsEl.scrollTop = msgsEl.scrollHeight;
+        setTimeout(step, 22);
+      };
+      step();
+    }, 650);
   };
 
   const openPanel = () => {
@@ -1312,9 +1341,9 @@ function initToucanBot() {
     toggleBtn.setAttribute("aria-expanded", "true");
     if (!greeted) {
       greeted = true;
-      addMsg(
-        `Hi there! I'm <strong>Toco</strong> 🦜, your friendly resume &amp; CV buddy. ` +
-        `I'm here to help you gently polish your resume and pick the best model—never harsh, always encouraging!`
+      replyLikeChatGPT(
+        `Hi there! I'm <strong>Toco</strong> 🦜, your friendly AI resume &amp; CV buddy. ` +
+        `Tell me your target role or tap a button below—I'll think through your resume, suggest what to add or trim, and recommend models both inside and beyond ResumeForge!`
       );
     }
   };
@@ -1374,25 +1403,34 @@ function initToucanBot() {
     if (praise.length) html += `<br><strong>What's working well:</strong><ul>${praise.map(p => `<li>${p}</li>`).join("")}</ul>`;
     if (adds.length) html += `<strong>Helpful things to add:</strong><ul>${adds.map(a => `<li>${a}</li>`).join("")}</ul>`;
     html += `<strong>Gentle things you could trim:</strong><ul>${trims.map(t => `<li>${t}</li>`).join("")}</ul>`;
-    addMsg(html);
+    replyLikeChatGPT(html);
   };
 
-  const suggestModels = () => {
+  const suggestModels = (topic = "") => {
     const picks = [
-      { id: "wps-executive", label: "Executive Classic (Corporate)" },
-      { id: "kickresume-modern", label: "Modern Banner (Standout)" },
+      { id: "wps-executive", label: "Executive Classic" },
+      { id: "kickresume-modern", label: "Modern Banner" },
       { id: "canva-twocol", label: "Creative Two-Column" },
-      { id: "ats-classic", label: "ATS Standard (Parser-Safe)" },
+      { id: "ats-classic", label: "ATS Standard" },
       { id: "cv-academic", label: "Academic CV" }
     ];
-    addMsg(
-      `Here are some wonderful resume &amp; CV models you can try! Click any model below to preview or apply it:` +
-      `<div class="toco-tpl-actions">${picks.map(p => `<button type="button" class="toco-tpl-btn" data-toco-tpl="${p.id}">${esc(p.label)}</button>`).join("")}</div>`
+    let beyond = `<li><strong>Hybrid / Career-Change Format:</strong> Leads with transferable skills before chronological history.</li>` +
+      `<li><strong>One-Page Functional Resume:</strong> Ideal for freshers or freelancers highlighting projects first.</li>` +
+      `<li><strong>LaTeX / Europass Academic CV:</strong> Great for international research, grants, and PhD applications.</li>`;
+    if (/fresher|intern|student|entry/.test(topic)) {
+      beyond = `<li><strong>Project-First Student Resume:</strong> Put Education &amp; Projects right under your Summary.</li>` + beyond;
+    } else if (/senior|lead|manager|exec/.test(topic)) {
+      beyond = `<li><strong>Executive Impact Brief:</strong> 2-page format with a top KPI summary box.</li>` + beyond;
+    }
+    replyLikeChatGPT(
+      `Here are built-in ResumeForge models you can apply right away:` +
+      `<div class="toco-tpl-actions">${picks.map(p => `<button type="button" class="toco-tpl-btn" data-toco-tpl="${p.id}">${esc(p.label)}</button>`).join("")}</div>` +
+      `<br><strong>Beyond built-in templates (based on your goals):</strong><ul>${beyond}</ul>`
     );
   };
 
   const giveTips = () => {
-    addMsg(
+    replyLikeChatGPT(
       `Here are a few kind, practical tips ✨:<ul>` +
       `<li><strong>Add:</strong> Action verbs (<em>Built, Designed, Led</em>), measurable outcomes, and role-specific skills.</li>` +
       `<li><strong>Remove:</strong> Full street addresses, unrelated old jobs, or generic filler phrases.</li>` +
@@ -1437,14 +1475,15 @@ function initToucanBot() {
       input.value = "";
       addMsg(esc(q), "user");
       const low = q.toLowerCase();
-      if (/model|template|layout|design|cv/.test(low)) suggestModels();
+      if (/model|template|layout|design|cv|fresher|intern|senior|exec/.test(low)) suggestModels(low);
       else if (/review|check|score|my resume|look/.test(low)) reviewResumePolite();
       else if (/add|remove|trim|delete|tip|improve/.test(low)) giveTips();
       else if (/thank|hi|hello|hey/.test(low)) {
-        addMsg(`You're very welcome! 🦜 I'm always cheering you on—just tap <strong>Review my resume</strong> or <strong>Suggest a model</strong> anytime.`);
+        replyLikeChatGPT(`You're very welcome! 🦜 I'm always cheering you on—just tap <strong>Review my resume</strong> or tell me your target role anytime.`);
       } else {
-        addMsg(
-          `I'd love to help with that! You can tap <strong>Review my resume</strong> for tailored add/remove ideas, or <strong>Suggest a model</strong> to explore layouts.`
+        replyLikeChatGPT(
+          `Great question! Based on <em>"${esc(q)}"</em>, I'd recommend tailoring your top Summary and Skills to mirror the exact keywords in your target job description, and keeping bullet points focused on results. ` +
+          `Tap <strong>Review my resume</strong> or <strong>Suggest a model</strong> if you'd like specific picks!`
         );
       }
     };
