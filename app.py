@@ -38,7 +38,7 @@ from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from analyzer import analyze
+from analyzer import analyze, find_skills
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -800,6 +800,76 @@ def analyze_uploaded_file():
     res = analyze({"objective": text, "experience": text, "skills": text}, jd)
     res["filename"] = f.filename
     return jsonify(res)
+
+
+@app.post("/api/toco/check-file")
+def toco_check_uploaded_file():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify(error="Please choose a resume or CV file (.pdf, .docx, .txt, .md)."), 400
+    try:
+        text = _extract_uploaded_text(f).strip()
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
+    if len(text) < 20:
+        return jsonify(error="This file appears empty or image-only (scanned PDF). Please upload a text-based PDF, DOCX, or TXT file."), 400
+
+    low = text.lower()
+    words = len(text.split())
+    errors = []
+    strengths = []
+    suggestions = []
+
+    has_email = bool(re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text))
+    has_phone = bool(re.search(r"(?:\+?\d[\d\s\-()]{7,}\d)", text))
+    if not has_email:
+        errors.append("No email address was detected—recruiters need a clear email at the top.")
+    else:
+        strengths.append("Contact email is clearly present.")
+    if not has_phone:
+        errors.append("No phone number was detected—consider adding a reachable phone number.")
+
+    if not re.search(r"\b(education|university|college|b\.?s\.?|b\.?tech|m\.?s\.?|ph\.?d|degree)\b", low):
+        errors.append("Missing an Education section or degree details.")
+    else:
+        strengths.append("Education details are included.")
+
+    if not re.search(r"\b(experience|employment|work history|intern|projects?)\b", low):
+        errors.append("No Experience or Projects section detected—add projects or roles to show hands-on impact.")
+    else:
+        strengths.append("Includes practical Experience or Projects.")
+
+    if not re.search(r"\d", text):
+        errors.append("No measurable metrics (%, numbers, users, timelines) found—try adding 2–3 quantified results.")
+    else:
+        strengths.append("Good use of numbers/metrics to quantify results.")
+
+    if words < 90:
+        errors.append(f"Very short content ({words} words)—expanding bullet points with impact will strengthen it.")
+    elif words > 1100:
+        suggestions.append(f"Quite detailed ({words} words)—for a standard resume, consider trimming older items to keep it crisp.")
+    else:
+        strengths.append(f"Clean, readable length (~{words} words).")
+
+    if re.search(r"references available upon request|objective:\s*to obtain a challenging", low):
+        suggestions.append("Gently remove outdated filler like 'References available upon request' or generic objective phrasing.")
+
+    skills = sorted(find_skills(text))
+    if len(skills) < 4:
+        suggestions.append("Add a clear Skills section with 6–10 role-specific technical or core skills for ATS matching.")
+    else:
+        strengths.append(f"Detected {len(skills)} recognized skills ({', '.join(skills[:6])}{'…' if len(skills) > 6 else ''}).")
+
+    return jsonify(
+        ok=True,
+        filename=f.filename,
+        word_count=words,
+        skills=skills,
+        errors=errors,
+        strengths=strengths,
+        suggestions=suggestions,
+        text_excerpt=text[:1500],
+    )
 
 
 @app.post("/api/resumes/<int:rid>/analyze")

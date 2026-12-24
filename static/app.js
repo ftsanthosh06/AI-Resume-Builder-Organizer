@@ -635,8 +635,21 @@ $("b-ed-back").onclick = () => showWorkspaceView("dashboard");
 /* --- ATS Analyzer (Editor + Standalone ATS Screening Hub) --- */
 const ATS_EMPTY_HTML = `<p class="sub">Run ATS screening to see your match score, matched skills, missing keywords, and optimization tips.</p>`;
 
+function validateUploadFile(file) {
+  if (!file) return "Choose a .pdf, .docx, .txt, or .md resume/CV file first.";
+  const name = (file.name || "").toLowerCase();
+  if (!/\.(pdf|docx|txt|md)$/.test(name)) {
+    return `Unsupported format "${file.name}". Please upload a .pdf, .docx, .txt, or .md file.`;
+  }
+  if (file.size === 0) return `"${file.name}" appears to be empty (0 bytes).`;
+  if (file.size > 5 * 1024 * 1024) return `"${file.name}" exceeds the 5 MB size limit.`;
+  return "";
+}
+
 function clearATSFileAndScorecard() {
   if ($("ats-file")) $("ats-file").value = "";
+  if ($("ats-file-label")) $("ats-file-label").textContent = "Choose file";
+  if ($("ats-file-err")) $("ats-file-err").textContent = "";
   if ($("b-ats-clear-file")) $("b-ats-clear-file").hidden = true;
   if ($("ats-hub-result")) $("ats-hub-result").innerHTML = ATS_EMPTY_HTML;
 }
@@ -675,8 +688,26 @@ $("ats-source").onchange = () => {
 };
 
 $("ats-file").onchange = () => {
-  const hasFile = Boolean($("ats-file").files && $("ats-file").files.length);
-  $("b-ats-clear-file").hidden = !hasFile;
+  const file = $("ats-file").files && $("ats-file").files[0];
+  const errEl = $("ats-file-err");
+  const lbl = $("ats-file-label");
+  if (!file) {
+    if (lbl) lbl.textContent = "Choose file";
+    if (errEl) errEl.textContent = "";
+    $("b-ats-clear-file").hidden = true;
+    return;
+  }
+  const err = validateUploadFile(file);
+  if (err) {
+    if (errEl) errEl.textContent = err;
+    if (lbl) lbl.textContent = "Choose file";
+    $("ats-file").value = "";
+    $("b-ats-clear-file").hidden = true;
+    return;
+  }
+  if (errEl) errEl.textContent = "";
+  if (lbl) lbl.textContent = file.name;
+  $("b-ats-clear-file").hidden = false;
 };
 $("b-ats-clear-file").onclick = clearATSFileAndScorecard;
 $("ats-hub-result").addEventListener("click", e => {
@@ -689,7 +720,11 @@ $("b-ats-run").onclick = async () => {
     const mode = $("ats-source").value;
     if (mode === "upload") {
       const file = $("ats-file").files && $("ats-file").files[0];
-      if (!file) throw new Error("Choose a .pdf, .docx, or .txt resume/CV file first.");
+      const fileErr = validateUploadFile(file);
+      if (fileErr) {
+        if ($("ats-file-err")) $("ats-file-err").textContent = fileErr;
+        throw new Error(fileErr);
+      }
       const jd = $("ats-jd").value.trim();
       if (jd.length < 20) throw new Error("Paste the job description first (at least 20 characters).");
       const fd = new FormData();
@@ -1300,26 +1335,28 @@ function initToucanBot() {
   const msgsEl = $("toucan-messages");
   const form = $("toucan-form");
   const input = $("toucan-input");
+  const fileInput = $("toucan-file-input");
   const sendBtn = $("b-toucan-send");
   if (!toggleBtn || !panel || !msgsEl) return;
 
   let greeted = false;
   let isThinking = false;
+  let lastUploadAudit = null;
   const setBusy = busy => {
     isThinking = busy;
     if (sendBtn) sendBtn.disabled = busy;
   };
 
-  const addMsg = (html, who = "bot") => {
+  const addMsg = (html, who = "bot", extraClass = "") => {
     const div = document.createElement("div");
-    div.className = `toco-msg ${who}`;
+    div.className = `toco-msg ${who}${extraClass ? " " + extraClass : ""}`;
     div.innerHTML = html;
     msgsEl.appendChild(div);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return div;
   };
 
-  const replyLikeChatGPT = html => {
+  const replyLikeChatGPT = (html, extraClass = "") => {
     if (isThinking) return;
     setBusy(true);
     const thinking = addMsg(
@@ -1330,7 +1367,8 @@ function initToucanBot() {
       thinking.remove();
       const msgDiv = addMsg(
         `<div class="toco-msg-meta"><span>Toco Studio AI</span><button type="button" class="toco-copy-btn" hidden>Copy</button></div><div class="toco-msg-body"></div>`,
-        "bot"
+        "bot",
+        extraClass
       );
       const bodyEl = msgDiv.querySelector(".toco-msg-body");
       const copyBtn = msgDiv.querySelector(".toco-copy-btn");
@@ -1345,10 +1383,10 @@ function initToucanBot() {
         }
         bodyEl.innerHTML += tokens[idx++];
         msgsEl.scrollTop = msgsEl.scrollHeight;
-        setTimeout(step, 18);
+        setTimeout(step, 16);
       };
       step();
-    }, 620);
+    }, 520);
   };
 
   const greet = () => {
@@ -1535,6 +1573,160 @@ function initToucanBot() {
     }
   });
 
+  if (fileInput) {
+    fileInput.onchange = async () => {
+      const file = fileInput.files && fileInput.files[0];
+      fileInput.value = "";
+      if (!file || isThinking) return;
+      const err = validateUploadFile(file);
+      if (err) {
+        addMsg(`📤 Uploaded: <strong>${esc(file.name)}</strong>`, "user");
+        replyLikeChatGPT(`<strong>Upload Check Error:</strong> ${esc(err)}`, "toco-err");
+        return;
+      }
+      addMsg(`📤 Uploaded <strong>${esc(file.name)}</strong> for error check`, "user");
+      setBusy(true);
+      const thinking = addMsg(
+        `<span class="toco-thinking" aria-label="Toco is checking your file"><span class="toco-dot"></span><span class="toco-dot"></span><span class="toco-dot"></span><span>Checking ${esc(file.name)}…</span></span>`,
+        "bot"
+      );
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const resp = await fetch("/api/toco/check-file", { method: "POST", body: fd });
+        const data = await resp.json().catch(() => ({}));
+        thinking.remove();
+        setBusy(false);
+        if (!resp.ok) {
+          replyLikeChatGPT(`<strong>File Check Issue:</strong> ${esc(data.error || "Could not read this file.")}`, "toco-err");
+          return;
+        }
+        lastUploadAudit = data;
+        let html = `I've checked <strong>${esc(data.filename)}</strong> (~${data.word_count} words) 🦜:`;
+        if (data.strengths && data.strengths.length) {
+          html += `<br><strong>What looks great:</strong><ul>${data.strengths.map(s => `<li>✓ ${esc(s)}</li>`).join("")}</ul>`;
+        }
+        if (data.errors && data.errors.length) {
+          html += `<strong>Issues / errors to fix:</strong><ul>${data.errors.map(er => `<li>⚠ ${esc(er)}</li>`).join("")}</ul>`;
+        } else {
+          html += `<br><strong>Error check:</strong> ✓ No structural errors found!`;
+        }
+        if (data.suggestions && data.suggestions.length) {
+          html += `<strong>Gentle improvements:</strong><ul>${data.suggestions.map(sg => `<li>💡 ${esc(sg)}</li>`).join("")}</ul>`;
+        }
+        replyLikeChatGPT(html);
+      } catch (e) {
+        thinking.remove();
+        setBusy(false);
+        replyLikeChatGPT(`<strong>Upload Error:</strong> ${esc(e.message || "Network error while checking the file.")}`, "toco-err");
+      }
+    };
+  }
+
+  function answerUserQuestion(rawQuestion) {
+    const q = rawQuestion.trim();
+    const low = q.toLowerCase();
+    syncFlatStrings();
+    const d = editorData;
+    const editorHasData = Boolean((d.name || d.objective || d.experience || d.skills || d.projects).trim());
+    const knownSkills = (d.skills || "").split(",").map(s => s.trim()).filter(Boolean);
+    const activeSkills = knownSkills.length ? knownSkills : (lastUploadAudit?.skills || []);
+
+    if (/upload|error|mistake|bug|problem|fix.*resume|check.*file/.test(low)) {
+      if (lastUploadAudit) {
+        const errs = lastUploadAudit.errors || [];
+        return replyLikeChatGPT(
+          errs.length
+            ? `From your uploaded file <strong>${esc(lastUploadAudit.filename)}</strong>, here are the items to fix:<ul>${errs.map(e => `<li>⚠ ${esc(e)}</li>`).join("")}</ul>`
+            : `Your uploaded file <strong>${esc(lastUploadAudit.filename)}</strong> passed all structural checks with no errors! You can also run it against a job description in <strong>ATS Screening</strong>.`
+        );
+      }
+      return replyLikeChatGPT(
+        `You can click the <strong>Upload icon (↑)</strong> right beside the message box to upload a <code>.pdf</code>, <code>.docx</code>, or <code>.txt</code> resume, and I will immediately check it for missing contact info, missing sections, length issues, and measurable impact!`
+      );
+    }
+
+    if (/ats|score|keyword|screen|pass.*filter|match/.test(low)) {
+      return replyLikeChatGPT(
+        `To boost your <strong>ATS score</strong> 🎯:<ul>` +
+        `<li><strong>Mirror exact keywords:</strong> Copy the exact tool &amp; skill names from the job description (e.g., <em>PostgreSQL</em> vs <em>Postgres</em>, <em>React</em>, <em>Docker</em>).</li>` +
+        `<li><strong>Keep layout parser-friendly:</strong> Use our <strong>ATS Standard</strong> or <strong>Executive Classic</strong> template and export via <strong>Download PDF</strong>.</li>` +
+        `<li><strong>Test before applying:</strong> Open the <strong>ATS Screening</strong> tab at the top, upload your resume or select your editor draft, and paste the target job description.</li></ul>`
+      );
+    }
+
+    if (/bullet|experience|work history|project|impact|metric|quantify|verb/.test(low)) {
+      return replyLikeChatGPT(
+        `The strongest Experience &amp; Project bullets follow the <strong>Action + What You Built + Measurable Result</strong> formula 💡:<ul>` +
+        `<li><em>Weak:</em> "Worked on backend APIs for the app."</li>` +
+        `<li><em>Strong:</em> "Built 8 REST APIs in Python/Flask with PostgreSQL indexing, cutting average response time by <strong>38%</strong> for 12,000+ users."</li>` +
+        `<li><strong>Power verbs to use:</strong> Architected, Automated, Built, Designed, Optimized, Led, Shipped, Reduced.</li></ul>`
+      );
+    }
+
+    if (/skill|tech|stack|add.*skill|what skill/.test(low)) {
+      const skillNote = activeSkills.length
+        ? `I currently see <strong>${esc(activeSkills.slice(0, 6).join(", "))}</strong> in your profile. `
+        : "";
+      return replyLikeChatGPT(
+        `${skillNote}For a clean <strong>Skills</strong> section:<ul>` +
+        `<li><strong>Group or prioritize:</strong> Put your strongest job-matching languages &amp; frameworks first (6–12 items works best).</li>` +
+        `<li><strong>Remove fluff:</strong> Skip basic tools like <em>MS Word</em> or <em>Internet browsing</em> unless a job asks for them.</li>` +
+        `<li><strong>Prove them:</strong> Make sure every top skill appears at least once inside a Project or Experience bullet.</li></ul>`
+      );
+    }
+
+    if (/cv|curriculum vitae|difference.*cv|academic|research|publication/.test(low)) {
+      return replyLikeChatGPT(
+        `Here is how to tailor a <strong>Curriculum Vitae (CV)</strong> vs a <strong>Resume</strong> 🎓:<ul>` +
+        `<li><strong>Resume (1–2 pages):</strong> Focused on industry roles, key skills, and measurable impact.</li>` +
+        `<li><strong>CV (2+ pages):</strong> Comprehensive record including Education, Publications, Research, Teaching, Grants, and Awards.</li>` +
+        `<li>Try our <strong>Academic CV</strong>, <strong>Executive CV</strong>, or <strong>Research &amp; Technical CV</strong> templates under the <strong>Curriculum Vitae (CV)</strong> tab!</li></ul>`
+      );
+    }
+
+    if (/fresher|student|intern|no experience|graduate|entry/.test(low)) {
+      return replyLikeChatGPT(
+        `If you're a <strong>student or fresher</strong>, recruiters focus heavily on potential and hands-on work 🌱:<ul>` +
+        `<li><strong>Lead with Education &amp; Projects:</strong> Showcase 2–3 real projects with tech stack, live/GitHub links, and what each project achieved.</li>` +
+        `<li><strong>Include internships, hackathons &amp; certifications:</strong> Even coursework capstones count when framed with clear results.</li>` +
+        `<li><strong>Stick to 1 clean page:</strong> Use <strong>Executive Classic</strong> or <strong>Tech Compact</strong> for crisp scannability.</li></ul>`
+      );
+    }
+
+    if (/length|page|how long|one page|two page|pdf|export|share/.test(low)) {
+      return replyLikeChatGPT(
+        `Resume length &amp; export guide 📄:<ul>` +
+        `<li><strong>0–7 years experience:</strong> Aim for <strong>1 page</strong> (use our <em>Compact</em> spacing and <em>Page break guide</em> in the Editor).</li>` +
+        `<li><strong>Senior / Academic CVs:</strong> <strong>2+ pages</strong> are completely normal when every line adds value.</li>` +
+        `<li><strong>Exporting:</strong> Click <strong>Export &amp; Share</strong> in the Editor to download a print-ready A4 or US Letter PDF, or generate a public share link.</li></ul>`
+      );
+    }
+
+    if (/summary|objective|bio|intro|headline/.test(low)) return draftSummary(low);
+    if (/model|template|layout|design|format|style/.test(low)) return suggestModels(low);
+    if (/review|check|audit|my resume|look|feedback/.test(low)) return reviewResumePolite();
+    if (/add|remove|trim|delete|tip|improve/.test(low)) return giveTips();
+    if (/^(hi|hello|hey|good\s*(morning|afternoon|evening)|thanks|thank you)\b/.test(low)) {
+      return replyLikeChatGPT(
+        `Hello! 🦜 I'm glad you're here. Ask me anything—like <em>"How do I write stronger project bullets?"</em>, <em>"What's a good ATS score?"</em>, or upload your resume using the <strong>↑ icon</strong> for an instant error check!`
+      );
+    }
+
+    const contextHint = editorHasData
+      ? `Looking at your current editor draft (${esc(d.name || "your resume")}${activeSkills.length ? `, skills: ${esc(activeSkills.slice(0, 4).join(", "))}` : ""}), `
+      : lastUploadAudit
+        ? `Looking at your uploaded file <strong>${esc(lastUploadAudit.filename)}</strong>, `
+        : "";
+    replyLikeChatGPT(
+      `Here is my tailored advice for <strong>"${esc(q)}"</strong>:<br><br>` +
+      `${contextHint}focus on 3 high-impact steps:<ul>` +
+      `<li><strong>1. Align to the question/goal:</strong> Mirror the exact role terms and skills relevant to <em>${esc(q)}</em> in your top Summary and Skills.</li>` +
+      `<li><strong>2. Show proof with numbers:</strong> Back up every claim with a concrete deliverable, scale, or percentage improvement.</li>` +
+      `<li><strong>3. Keep it clean &amp; verified:</strong> Run your draft through <strong>ATS Screening</strong> or upload it with the <strong>↑ icon</strong> so we can catch any missing fields or keyword gaps.</li></ul>`
+    );
+  }
+
   if (form) {
     form.onsubmit = e => {
       e.preventDefault();
@@ -1543,19 +1735,7 @@ function initToucanBot() {
       if (!q) return;
       input.value = "";
       addMsg(esc(q), "user");
-      const low = q.toLowerCase();
-      if (/summary|objective|bio|intro/.test(low)) draftSummary(low);
-      else if (/model|template|layout|design|cv|fresher|intern|senior|exec/.test(low)) suggestModels(low);
-      else if (/review|check|score|my resume|look/.test(low)) reviewResumePolite();
-      else if (/add|remove|trim|delete|tip|improve/.test(low)) giveTips();
-      else if (/thank|hi|hello|hey/.test(low)) {
-        replyLikeChatGPT(`You're very welcome! 🦜 I'm always cheering you on—just tap <strong>Review my resume</strong> or tell me your target role anytime.`);
-      } else {
-        replyLikeChatGPT(
-          `Great question! Based on <em>"${esc(q)}"</em>, I'd recommend tailoring your top Summary and Skills to mirror the exact keywords in your target job description, and framing bullets as <em>Action + Metric + Result</em>. ` +
-          `Tap <strong>Draft a summary</strong>, <strong>Review my resume</strong>, or <strong>Suggest a model</strong> for tailored suggestions!`
-        );
-      }
+      answerUserQuestion(q);
     };
   }
 }

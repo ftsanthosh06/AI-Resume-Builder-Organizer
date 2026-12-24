@@ -327,11 +327,16 @@
             <option value="paste">Paste Resume / CV Text</option>
           </select>
           <div id="ats-upload-wrap" hidden>
-            <label for="ats-file">Upload Resume or CV File</label>
-            <div class="row">
-              <input id="ats-file" type="file" accept=".pdf,.docx,.txt,.md">
+            <label for="ats-file">Upload Resume or CV File (.pdf, .docx, .txt, .md)</label>
+            <div class="upload-field-row">
+              <label for="ats-file" class="upload-icon-btn" title="Choose resume/CV file">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span id="ats-file-label">Choose file</span>
+              </label>
+              <input id="ats-file" class="sr-file-input" type="file" accept=".pdf,.docx,.txt,.md">
               <button type="button" id="b-ats-clear-file" class="ghost btn-sm danger" title="Clear uploaded file" hidden>✕ Clear</button>
             </div>
+            <p id="ats-file-err" class="err" role="alert"></p>
           </div>
           <div id="ats-paste-wrap" hidden>
             <label for="ats-raw-text">Paste Resume or CV Content</label>
@@ -553,7 +558,11 @@
           <button type="button" class="toucan-chip" data-toco="tips">📝 Add / Remove tips</button>
         </div>
         <form id="toucan-form" class="toucan-form">
-          <input id="toucan-input" type="text" placeholder="Ask Toco for tailored resume advice or role tips..." autocomplete="off">
+          <label for="toucan-file-input" class="toucan-upload-btn" title="Upload resume/CV (.pdf, .docx, .txt) for error check" aria-label="Upload resume or CV file for error check">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </label>
+          <input id="toucan-file-input" type="file" accept=".pdf,.docx,.txt,.md" hidden>
+          <input id="toucan-input" type="text" placeholder="Ask Toco any resume question or upload a file..." autocomplete="off">
           <button type="submit" id="b-toucan-send" class="toucan-send-btn" aria-label="Send message">
             <span>Send</span>
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 10h13M11 4l6 6-6 6"/></svg>
