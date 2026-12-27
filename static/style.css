@@ -413,7 +413,33 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 .auth-util-row a,.auth-switch a{color:#1B3B6F;font-weight:700;text-decoration:none}
 .auth-util-row a:hover,.auth-switch a:hover{text-decoration:underline}
 .btn-full{width:100%;padding:.75rem 1rem;border-radius:10px;background:linear-gradient(135deg,#1B3B6F 0%,#275299 100%);font-size:.95rem}
-.auth-switch{text-align:center;color:#6B574A;font-size:.86rem;margin:1rem 0 0}
+.auth-switch{text-align:center;color:#6B574A;font-size:.86rem;margin:.85rem 0 0}
+.auth-or{display:flex;align-items:center;gap:.65rem;margin:.8rem 0;color:#8C786A;font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.auth-or::before,.auth-or::after{content:"";flex:1;height:1px;background:#DFD2C3}
+.google-btn{
+  width:100%;display:inline-flex;align-items:center;justify-content:center;gap:.6rem;
+  background:#FFFFFF;color:#2C1B12;border:1.5px solid #D5C5B2;border-radius:10px;
+  padding:.65rem 1rem;font-size:.9rem;font-weight:700;box-shadow:0 3px 10px rgba(44,27,18,.06);
+}
+.google-btn::after{display:none}
+.google-btn:hover:not(:disabled){background:#FAF6F0;border-color:#1B3B6F;color:#1B3B6F;transform:translateY(-1px);box-shadow:0 8px 18px rgba(27,59,111,.12)}
+.google-btn svg{width:18px;height:18px;flex-shrink:0}
+.google-head-badge{
+  display:inline-flex;align-items:center;gap:.45rem;margin-bottom:.6rem;
+  background:#EFE6D8;border:1px solid #DFD2C3;color:#2C1B12;
+  padding:.26rem .72rem;border-radius:999px;font-size:.76rem;font-weight:700;
+}
+.google-head-badge svg{width:15px;height:15px}
+.reset-preview-box{
+  margin-top:.85rem;padding:.75rem .9rem;border-radius:12px;
+  background:#E3EAF6;border:1.5px solid #1B3B6F;color:#1B3B6F;font-size:.84rem;
+}
+.reset-preview-box a{display:inline-block;margin-top:.35rem;font-weight:700;color:#1B3B6F;text-decoration:underline;word-break:break-all}
+.twofa-qr-wrap{
+  display:flex;justify-content:center;padding:.8rem;margin:.6rem 0;
+  background:#fff;border:1.5px solid #DFD2C3;border-radius:12px;
+}
+.twofa-qr-wrap svg{max-width:170px;height:auto;display:block}
 @media(max-width:760px){
   .auth-split-card,.auth-split-card.mode-signup{flex-direction:column;min-height:auto}
   .auth-blue-panel,.auth-form-panel,.auth-split-card.mode-signup .auth-blue-panel,.auth-split-card.mode-signup .auth-form-panel{width:100%}
@@ -662,27 +688,42 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
   .resume-sheet{box-shadow:none !important;margin:0 !important;width:100% !important}
 }
 
-/* Toucan AI Help Bot (Full-Bird, Post-Login, Fixed at Bottom While Scrolling) */
-.toucan-bot{position:fixed;bottom:18px;right:20px;z-index:80;display:flex;flex-direction:column;align-items:flex-end;gap:.75rem}
+/* Toucan AI Help Bot (Medium-Sized Full Bird Perched on Tree Branch) */
+.toucan-bot{position:fixed;bottom:14px;right:18px;z-index:80;display:flex;flex-direction:column;align-items:flex-end;gap:.55rem;transition:opacity .25s ease,transform .25s ease}
+.toucan-bot.is-quiet{opacity:.86;transform:scale(.82);transform-origin:bottom right}
+.toucan-bot.is-quiet:hover{opacity:1;transform:scale(.94)}
 .toucan-fab{
-  position:relative;width:112px;height:116px;padding:0;border-radius:0;
+  position:relative;width:100px;height:96px;padding:0;border-radius:0;
   background:transparent;border:0;box-shadow:none;
-  filter:drop-shadow(0 12px 20px rgba(15,9,5,.42));
+  filter:drop-shadow(0 10px 18px rgba(15,9,5,.42));
   display:grid;place-items:center;cursor:pointer;
-  animation:tocoFloat 3.6s ease-in-out infinite;
+  animation:tocoFloat 3.8s ease-in-out infinite;
+}
+.toucan-bot.just-landed .toucan-fab{
+  animation:tocoFlyPerch 1.15s cubic-bezier(.16,1,.3,1) 1,tocoFloat 3.8s ease-in-out 1.15s infinite;
+}
+@keyframes tocoFlyPerch{
+  0%{opacity:0;transform:translate(-180px,-95px) rotate(-14deg) scale(.85)}
+  55%{opacity:1;transform:translate(-26px,-18px) rotate(5deg) scale(1.04)}
+  100%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}
 }
 @keyframes tocoFloat{
   0%,100%{transform:translateY(0)}
-  50%{transform:translateY(-6px)}
+  50%{transform:translateY(-4px)}
+}
+.toco-wing{transform-origin:48px 50px;animation:tocoWingRest 4.5s ease-in-out infinite}
+@keyframes tocoWingRest{
+  0%,86%,100%{transform:rotate(0deg)}
+  92%{transform:rotate(-8deg)}
 }
 .toucan-fab::after{display:none}
-.toucan-fab:hover{transform:translateY(-4px) scale(1.06);filter:drop-shadow(0 16px 26px rgba(27,59,111,.48))}
-.toucan-svg{width:112px;height:116px;display:block}
+.toucan-fab:hover{transform:translateY(-3px) scale(1.05);filter:drop-shadow(0 14px 24px rgba(27,59,111,.48))}
+.toucan-svg{width:100px;height:94px;display:block}
 .toucan-badge{
   position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);
   background:linear-gradient(135deg,#1B3B6F 0%,#275299 100%);
-  color:#F5EFE6;font-size:.72rem;font-weight:700;letter-spacing:.02em;
-  padding:.22rem .75rem;border-radius:999px;white-space:nowrap;
+  color:#F5EFE6;font-size:.69rem;font-weight:700;letter-spacing:.02em;
+  padding:.18rem .66rem;border-radius:999px;white-space:nowrap;
   border:1.5px solid #F5EFE6;box-shadow:0 6px 16px rgba(15,9,5,.32);
 }
 .toco-thinking{display:inline-flex;align-items:center;gap:6px;padding:.2rem .1rem;font-size:.8rem;color:#6B574A;font-weight:600}
@@ -698,7 +739,7 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
   to{opacity:1;transform:translateY(0) scale(1)}
 }
 .toucan-panel{
-  width:min(395px,calc(100vw - 28px));max-height:540px;
+  width:min(395px,calc(100vw - 28px));max-height:min(500px,calc(100vh - 135px));
   background:#FAF6F0;color:#2C1B12;
   border:1.5px solid rgba(223,210,195,.95);border-radius:22px;
   box-shadow:0 28px 64px rgba(15,9,5,.45),0 0 0 1px rgba(255,255,255,.5) inset;
@@ -707,11 +748,11 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
   animation:popIn .24s var(--ease) both;
 }
 .toucan-panel.is-expanded{
-  position:fixed;inset:12px;width:auto;height:calc(100vh - 24px);max-height:none;z-index:90;
+  position:fixed;inset:12px;width:auto;height:calc(100vh - 24px);max-height:none;z-index:95;
   border-radius:20px;
 }
 .toucan-panel.is-expanded .toucan-messages{
-  max-height:none;flex:1;
+  max-height:none;flex:1 1 auto;
   padding:1.4rem max(1.5rem,calc((100% - 820px) / 2));
 }
 .toucan-panel.is-expanded .toco-msg{max-width:74%}
@@ -719,14 +760,15 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
 .toucan-panel.is-expanded .toucan-quick,
 .toucan-panel.is-expanded .toucan-form{max-width:840px;margin:0 auto;width:100%;border-top:0;background:transparent}
 .toucan-head{
+  flex-shrink:0;position:relative;z-index:5;
   display:flex;justify-content:space-between;align-items:center;gap:.6rem;
-  padding:.85rem 1.05rem;
+  padding:.82rem 1.05rem;
   background:linear-gradient(135deg,#2C1B12 0%,#3A2419 65%,#1B3B6F 135%);
   color:#F5EFE6;
   border-bottom:1px solid rgba(245,239,230,.14);
 }
-.toucan-head-id{display:flex;align-items:center;gap:.65rem}
-.toucan-head-actions{display:flex;align-items:center;gap:.35rem}
+.toucan-head-id{display:flex;align-items:center;gap:.65rem;min-width:0}
+.toucan-head-actions{display:flex;align-items:center;gap:.35rem;flex-shrink:0}
 .toucan-mini-avatar{width:34px;height:34px;display:block;flex-shrink:0;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
 .toucan-mini-avatar svg{width:100%;height:100%;display:block}
 .toucan-head strong{display:flex;align-items:center;gap:.4rem;font-family:"Fraunces",Georgia,serif;font-size:.98rem;color:#F5EFE6;letter-spacing:-0.01em}
@@ -736,14 +778,16 @@ button.exit-btn{border-radius:999px;padding:.38rem .9rem}
   color:#F5EFE6 !important;border:1px solid rgba(245,239,230,.28) !important;
   background:rgba(245,239,230,.08) !important;
   width:30px;height:30px;padding:0 !important;border-radius:9px !important;
-  display:grid;place-items:center;font-size:.88rem;line-height:1;box-shadow:none !important;
+  display:grid;place-items:center;font-size:.88rem;line-height:1;box-shadow:none !important;flex-shrink:0;
 }
 .toucan-ico-btn:hover{background:#1B3B6F !important;border-color:#93C5FD !important;color:#F5EFE6 !important;transform:none !important}
 .toucan-messages{
-  flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.75rem;
-  max-height:310px;
+  flex:1 1 auto;min-height:140px;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.75rem;
   background:radial-gradient(circle at top right,rgba(27,59,111,.05),transparent 50%),#F5EFE6;
 }
+.toucan-composer-wrap{flex-shrink:0;background:#FAF6F0;border-top:1px solid #DFD2C3}
+.toco-builder-form{display:flex;flex-direction:column;gap:.45rem;margin-top:.55rem;padding:.7rem;background:#FAF6F0;border:1.5px solid #DFD2C3;border-radius:12px}
+.toco-builder-form input,.toco-builder-form select,.toco-builder-form textarea{margin:0;padding:.42rem .65rem;font-size:.81rem;border-radius:8px}
 .toucan-messages::-webkit-scrollbar{width:6px}
 .toucan-messages::-webkit-scrollbar-thumb{background:rgba(44,27,18,.22);border-radius:999px}
 .toco-msg{

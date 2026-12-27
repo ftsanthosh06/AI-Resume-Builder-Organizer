@@ -1,4 +1,6 @@
+import base64
 import hashlib
+import hmac
 import io
 import json
 import os
@@ -6,8 +8,11 @@ import re
 import secrets
 import smtplib
 import sqlite3
+import struct
 import threading
 import time
+import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from email.message import EmailMessage
@@ -30,6 +35,9 @@ try:
 except ImportError:
     psycopg2 = None
     RealDictCursor = None
+from reportlab.graphics import renderSVG
+from reportlab.graphics.barcode import qr
+from reportlab.graphics.shapes import Drawing
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -79,6 +87,9 @@ MYSQL_TABLES = (
       name VARCHAR(100) NOT NULL,
       email VARCHAR(150) NOT NULL UNIQUE,
       password_hash VARCHAR(255) NOT NULL,
+      auth_provider VARCHAR(32) NOT NULL DEFAULT 'local',
+      totp_secret VARCHAR(64) NULL,
+      totp_enabled TINYINT(1) NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """,
@@ -133,6 +144,9 @@ SQLITE_TABLES = (
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
+      auth_provider TEXT NOT NULL DEFAULT 'local',
+      totp_secret TEXT,
+      totp_enabled INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """,
@@ -188,6 +202,9 @@ POSTGRES_TABLES = (
       name VARCHAR(100) NOT NULL,
       email VARCHAR(150) NOT NULL UNIQUE,
       password_hash VARCHAR(255) NOT NULL,
+      auth_provider VARCHAR(32) NOT NULL DEFAULT 'local',
+      totp_secret VARCHAR(64),
+      totp_enabled INTEGER NOT NULL DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )
     """,
@@ -282,6 +299,40 @@ def _sqlite_connect():
     return con
 
 
+def _migrate_user_columns(con, backend):
+    alters = (
+        ("auth_provider", "VARCHAR(32) NOT NULL DEFAULT 'local'", "TEXT NOT NULL DEFAULT 'local'"),
+        ("totp_secret", "VARCHAR(64) NULL", "TEXT"),
+        ("totp_enabled", "TINYINT(1) NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
+    )
+    for col, sql_type, sqlite_type in alters:
+        try:
+            if backend == "sqlite":
+                con.execute(f"ALTER TABLE users ADD COLUMN {col} {sqlite_type}")
+            elif backend == "postgres":
+                pg_type = "INTEGER NOT NULL DEFAULT 0" if col == "totp_enabled" else ("VARCHAR(64)" if col == "totp_secret" else sql_type)
+                with con.cursor() as cur:
+                    cur.execute(f"ALTER TABLE users ADD COLUMN IF NOT EXISTS {col} {pg_type}")
+            else:
+                with con.cursor() as cur:
+                    cur.execute(f"ALTER TABLE users ADD COLUMN {col} {sql_type}")
+        except Exception:
+            if backend == "postgres":
+                con.rollback()
+
+
+def _seed_default_user():
+    demo_email = os.getenv("DEMO_USER_EMAIL", "demo@resumeforge.app").strip().lower()
+    demo_pw = os.getenv("DEMO_USER_PASSWORD", "Demo@1234")
+    if not demo_email or not demo_pw:
+        return
+    if not q("SELECT id FROM users WHERE email=%s", (demo_email,), one=True):
+        q(
+            "INSERT INTO users(name,email,password_hash,auth_provider) VALUES(%s,%s,%s,%s)",
+            ("Demo User", demo_email, generate_password_hash(demo_pw), "local"),
+        )
+
+
 def init_db():
     """Initialize PostgreSQL (NeonDB/DATABASE_URL), MySQL, or local SQLite fallback."""
     global _db_backend, _mysql_notice
@@ -298,10 +349,13 @@ def init_db():
                 for ddl in POSTGRES_TABLES:
                     cur.execute(ddl)
             con.commit()
+            _migrate_user_columns(con, "postgres")
+            con.commit()
         finally:
             con.close()
         _db_backend = "postgres"
         _mysql_notice = None
+        _seed_default_user()
         return _db_backend
 
     db_name = os.getenv("DB_NAME", "resume_ai")
@@ -316,6 +370,7 @@ def init_db():
                     with con.cursor() as cur:
                         for ddl in MYSQL_TABLES:
                             cur.execute(ddl)
+                    _migrate_user_columns(con, "mysql")
                 finally:
                     con.close()
             except pymysql.err.OperationalError as op_err:
@@ -328,10 +383,12 @@ def init_db():
                         cur.execute(f"USE `{db_name}`")
                         for ddl in MYSQL_TABLES:
                             cur.execute(ddl)
+                    _migrate_user_columns(con, "mysql")
                 finally:
                     con.close()
             _db_backend = "mysql"
             _mysql_notice = None
+            _seed_default_user()
             return _db_backend
         except Exception as exc:
             _mysql_notice = f"{type(exc).__name__}: {exc}"
@@ -343,10 +400,12 @@ def init_db():
     try:
         for ddl in SQLITE_TABLES:
             con.execute(ddl)
+        _migrate_user_columns(con, "sqlite")
         con.commit()
     finally:
         con.close()
     _db_backend = "sqlite"
+    _seed_default_user()
     return _db_backend
 
 
@@ -455,6 +514,42 @@ def health():
     return jsonify(status="ok", database=_db_backend, mysql_fallback=_mysql_notice is not None)
 
 
+def _generate_totp_secret():
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def _totp_at(secret, counter):
+    pad = "=" * ((8 - len(secret) % 8) % 8)
+    key = base64.b32decode(secret.upper() + pad, casefold=True)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
+    return f"{code_int % 1_000_000:06d}"
+
+
+def _verify_totp(secret, code):
+    if not secret:
+        return False
+    cleaned = re.sub(r"\s+", "", str(code or ""))
+    if not re.fullmatch(r"\d{6}", cleaned):
+        return False
+    now_step = int(time.time()) // 30
+    return any(hmac.compare_digest(_totp_at(secret, now_step + drift), cleaned) for drift in (-1, 0, 1))
+
+
+def _totp_qr_svg(email, secret):
+    label = urllib.parse.quote(f"ResumeForge:{email}")
+    issuer = urllib.parse.quote("ResumeForge")
+    uri = f"otpauth://totp/{label}?secret={secret}&issuer={issuer}&digits=6&period=30"
+    d = Drawing(160, 160)
+    d.add(qr.QrCodeWidget(uri))
+    svg_raw = renderSVG.drawToString(d)
+    if isinstance(svg_raw, bytes):
+        svg_raw = svg_raw.decode("utf-8", errors="ignore")
+    return uri, svg_raw
+
+
 @app.post("/api/register")
 def register():
     j = request.get_json(silent=True) or {}
@@ -465,11 +560,12 @@ def register():
         return jsonify(error="Enter a name, a valid email and a password of 6+ characters."), 400
     if q("SELECT id FROM users WHERE email=%s", (email,), one=True):
         return jsonify(error="This email is already registered."), 409
+    session.pop("pending_2fa_uid", None)
     session["uid"] = q(
-        "INSERT INTO users(name,email,password_hash) VALUES(%s,%s,%s)",
-        (name, email, generate_password_hash(pw)),
+        "INSERT INTO users(name,email,password_hash,auth_provider) VALUES(%s,%s,%s,%s)",
+        (name, email, generate_password_hash(pw), "local"),
     )
-    return jsonify(name=name)
+    return jsonify(name=name, email=email, totp_enabled=False)
 
 
 @app.post("/api/login")
@@ -477,11 +573,71 @@ def login():
     j = request.get_json(silent=True) or {}
     email = str(j.get("email") or "").strip().lower()
     pw = str(j.get("password") or "")
+    if "@" not in email or not pw:
+        return jsonify(error="Enter both your email and password."), 400
     u = q("SELECT * FROM users WHERE email=%s", (email,), one=True)
     if not u or not check_password_hash(u["password_hash"], pw):
         return jsonify(error="Email or password is incorrect."), 401
+    if u.get("totp_enabled") and u.get("totp_secret"):
+        session.pop("uid", None)
+        session["pending_2fa_uid"] = u["id"]
+        return jsonify(
+            ok=True,
+            requires_2fa=True,
+            email=u["email"],
+            message="Password verified. Enter the 6-digit code from Google Authenticator.",
+        )
+    session.pop("pending_2fa_uid", None)
     session["uid"] = u["id"]
-    return jsonify(name=u["name"])
+    return jsonify(name=u["name"], email=u["email"], totp_enabled=False)
+
+
+@app.post("/api/login/2fa")
+def login_2fa():
+    uid = session.get("pending_2fa_uid")
+    if not uid:
+        return jsonify(error="Your sign-in session expired. Please sign in again."), 401
+    j = request.get_json(silent=True) or {}
+    code = str(j.get("code") or "").strip()
+    u = q("SELECT * FROM users WHERE id=%s", (uid,), one=True)
+    if not u or not u.get("totp_enabled") or not _verify_totp(u.get("totp_secret"), code):
+        return jsonify(error="Invalid 6-digit Google Authenticator code."), 401
+    session.pop("pending_2fa_uid", None)
+    session["uid"] = u["id"]
+    return jsonify(name=u["name"], email=u["email"], totp_enabled=True)
+
+
+@app.post("/api/google-login")
+def google_login():
+    j = request.get_json(silent=True) or {}
+    email = str(j.get("email") or "").strip().lower()[:150]
+    pw = str(j.get("password") or "")
+    name_in = str(j.get("name") or "").strip()[:100]
+    if "@" not in email or "." not in email.split("@", 1)[-1] or len(pw) < 6:
+        return jsonify(error="Enter a valid Google email address and a password of 6+ characters."), 400
+    u = q("SELECT * FROM users WHERE email=%s", (email,), one=True)
+    if u:
+        if not check_password_hash(u["password_hash"], pw):
+            return jsonify(error="Incorrect password for this Google account. Use Forgot password? to reset it."), 401
+    else:
+        derived_name = name_in or email.split("@", 1)[0].replace(".", " ").replace("_", " ").title()[:100] or "Google User"
+        uid = q(
+            "INSERT INTO users(name,email,password_hash,auth_provider) VALUES(%s,%s,%s,%s)",
+            (derived_name, email, generate_password_hash(pw), "google"),
+        )
+        u = q("SELECT * FROM users WHERE id=%s", (uid,), one=True)
+    if u.get("totp_enabled") and u.get("totp_secret"):
+        session.pop("uid", None)
+        session["pending_2fa_uid"] = u["id"]
+        return jsonify(
+            ok=True,
+            requires_2fa=True,
+            email=u["email"],
+            message="Google credentials verified. Enter your 6-digit Google Authenticator code.",
+        )
+    session.pop("pending_2fa_uid", None)
+    session["uid"] = u["id"]
+    return jsonify(name=u["name"], email=u["email"], totp_enabled=False)
 
 
 @app.post("/api/logout")
@@ -493,11 +649,62 @@ def logout():
 @app.get("/api/me")
 @login_required
 def me():
-    u = q("SELECT name FROM users WHERE id=%s", (session["uid"],), one=True)
+    u = q("SELECT name, email, totp_enabled FROM users WHERE id=%s", (session["uid"],), one=True)
     if not u:
         session.clear()
         return jsonify(error="Please log in."), 401
-    return jsonify(name=u["name"])
+    return jsonify(name=u["name"], email=u["email"], totp_enabled=bool(u.get("totp_enabled")))
+
+
+@app.get("/api/2fa/status")
+@login_required
+def twofa_status():
+    u = q("SELECT email, totp_enabled FROM users WHERE id=%s", (session["uid"],), one=True)
+    if not u:
+        return jsonify(error="User not found."), 404
+    return jsonify(enabled=bool(u.get("totp_enabled")), email=u["email"])
+
+
+@app.post("/api/2fa/setup")
+@login_required
+def twofa_setup():
+    u = q("SELECT email FROM users WHERE id=%s", (session["uid"],), one=True)
+    if not u:
+        return jsonify(error="User not found."), 404
+    secret = _generate_totp_secret()
+    session["pending_totp_secret"] = secret
+    uri, svg = _totp_qr_svg(u["email"], secret)
+    return jsonify(secret=secret, otpauth_uri=uri, qr_svg=svg)
+
+
+@app.post("/api/2fa/enable")
+@login_required
+def twofa_enable():
+    secret = session.get("pending_totp_secret")
+    if not secret:
+        return jsonify(error="Start Authenticator setup first."), 400
+    j = request.get_json(silent=True) or {}
+    code = str(j.get("code") or "").strip()
+    if not _verify_totp(secret, code):
+        return jsonify(error="The 6-digit code did not match. Please check Google Authenticator and try again."), 400
+    q("UPDATE users SET totp_secret=%s, totp_enabled=1 WHERE id=%s", (secret, session["uid"]))
+    session.pop("pending_totp_secret", None)
+    return jsonify(ok=True, enabled=True, message="Google Authenticator 2FA is now enabled on your account.")
+
+
+@app.post("/api/2fa/disable")
+@login_required
+def twofa_disable():
+    j = request.get_json(silent=True) or {}
+    pw = str(j.get("password") or "")
+    code = str(j.get("code") or "").strip()
+    u = q("SELECT password_hash, totp_secret FROM users WHERE id=%s", (session["uid"],), one=True)
+    if not u:
+        return jsonify(error="User not found."), 404
+    if not ((pw and check_password_hash(u["password_hash"], pw)) or _verify_totp(u.get("totp_secret"), code)):
+        return jsonify(error="Enter your current password or a valid 6-digit Authenticator code to disable 2FA."), 401
+    q("UPDATE users SET totp_secret=NULL, totp_enabled=0 WHERE id=%s", (session["uid"],))
+    return jsonify(ok=True, enabled=False, message="Google Authenticator 2FA has been disabled.")
 
 
 RESET_TOKEN_TTL_SECONDS = 15 * 60
@@ -519,26 +726,54 @@ def _valid_reset_record(token):
 
 
 def _send_reset_email(recipient, reset_url):
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    if resend_key:
+        try:
+            payload = json.dumps(
+                {
+                    "from": os.getenv("RESEND_FROM", "ResumeForge <onboarding@resend.dev>").strip(),
+                    "to": [recipient],
+                    "subject": "ResumeForge Password Reset",
+                    "text": f"Reset your ResumeForge password using the link below (valid for 15 minutes):\n\n{reset_url}\n",
+                }
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if 200 <= resp.status < 300:
+                    return "email", None
+        except Exception as exc:
+            print(f"[ResumeForge][Resend Error] {exc}", flush=True)
+
     smtp_host = os.getenv("SMTP_HOST", "").strip()
     if smtp_host:
-        smtp_port = int(os.getenv("SMTP_PORT", "587"))
-        smtp_user = os.getenv("SMTP_USER", "").strip()
-        smtp_pass = os.getenv("SMTP_PASS", "").strip()
-        smtp_from = os.getenv("SMTP_FROM", smtp_user or "noreply@resumeforge.local").strip()
-        msg = EmailMessage()
-        msg["Subject"] = "ResumeForge Password Reset"
-        msg["From"] = smtp_from
-        msg["To"] = recipient
-        msg.set_content(
-            f"Reset your ResumeForge password using the link below (valid for 15 minutes):\n\n{reset_url}\n"
-        )
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
-            server.starttls()
-            if smtp_user:
-                server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-        return
+        try:
+            smtp_port = int(os.getenv("SMTP_PORT", "587"))
+            smtp_user = os.getenv("SMTP_USER", "").strip()
+            smtp_pass = os.getenv("SMTP_PASS", "").strip()
+            smtp_from = os.getenv("SMTP_FROM", smtp_user or "noreply@resumeforge.local").strip()
+            msg = EmailMessage()
+            msg["Subject"] = "ResumeForge Password Reset"
+            msg["From"] = smtp_from
+            msg["To"] = recipient
+            msg.set_content(
+                f"Reset your ResumeForge password using the link below (valid for 15 minutes):\n\n{reset_url}\n"
+            )
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+                server.starttls()
+                if smtp_user:
+                    server.login(smtp_user, smtp_pass)
+                server.send_message(msg)
+            return "email", None
+        except Exception as exc:
+            print(f"[ResumeForge][SMTP Error] {exc}", flush=True)
+
     print(f"[ResumeForge][Password Reset] To: {recipient} | Link (valid 15m): {reset_url}", flush=True)
+    return "preview", None
 
 
 @app.post("/api/forgot-password")
@@ -548,19 +783,28 @@ def forgot_password():
     if "@" not in email or "." not in email.split("@", 1)[-1]:
         return jsonify(error="Enter a valid email address."), 400
     u = q("SELECT id, email FROM users WHERE email=%s", (email,), one=True)
-    if u:
-        now = int(time.time())
-        q("UPDATE password_resets SET used_at=%s WHERE user_id=%s AND used_at IS NULL", (now, u["id"]))
-        token = secrets.token_urlsafe(32)
-        q(
-            "INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES(%s,%s,%s)",
-            (u["id"], _hash_reset_token(token), now + RESET_TOKEN_TTL_SECONDS),
+    if not u:
+        return jsonify(error="No registered account was found with this email address. Please sign up first."), 404
+    now = int(time.time())
+    q("UPDATE password_resets SET used_at=%s WHERE user_id=%s AND used_at IS NULL", (now, u["id"]))
+    token = secrets.token_urlsafe(32)
+    q(
+        "INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES(%s,%s,%s)",
+        (u["id"], _hash_reset_token(token), now + RESET_TOKEN_TTL_SECONDS),
+    )
+    reset_url = f"{request.host_url.rstrip('/')}/?reset_token={token}"
+    delivery, _ = _send_reset_email(u["email"], reset_url)
+    if delivery == "email":
+        return jsonify(
+            ok=True,
+            delivery="email",
+            message=f"A password reset link has been sent to {u['email']}. Please check your inbox (valid for 15 minutes).",
         )
-        reset_url = f"{request.host_url.rstrip('/')}/?reset_token={token}"
-        _send_reset_email(u["email"], reset_url)
     return jsonify(
         ok=True,
-        message="If an account with that email exists, a password reset link has been sent.",
+        delivery="preview",
+        reset_url=reset_url,
+        message=f"Reset link generated for {u['email']} (valid 15 minutes). Click below to reset your password:",
     )
 
 

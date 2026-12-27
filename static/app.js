@@ -267,6 +267,16 @@ function showWorkspaceView(view) {
   $("view-ats").hidden = view !== "ats";
   $("view-dashboard").hidden = view !== "dashboard";
   $("view-editor").hidden = view !== "editor";
+  const bot = $("toucan-bot");
+  const panel = $("toucan-panel");
+  const toggleBtn = $("b-toucan-toggle");
+  const quiet = view === "templates" || view === "cv";
+  if (bot) bot.classList.toggle("is-quiet", quiet);
+  if (quiet && panel && !panel.hidden) {
+    panel.hidden = true;
+    panel.classList.remove("is-expanded");
+    if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+  }
   let activeTab = null;
   document.querySelectorAll(".nav-tab").forEach(t => {
     const isCurrent = t.dataset.nav === view;
@@ -854,17 +864,24 @@ function setAuthFeedback(err = "", msg = "") {
 function showAuthView(view) {
   $("auth-login-view").hidden = view !== "login";
   $("auth-signup-view").hidden = view !== "signup";
+  if ($("auth-google-view")) $("auth-google-view").hidden = view !== "google";
+  if ($("auth-2fa-view")) $("auth-2fa-view").hidden = view !== "2fa";
   $("auth-forgot-view").hidden = view !== "forgot";
   $("auth-reset-view").hidden = view !== "reset";
+  if ($("reset-preview-box")) $("reset-preview-box").hidden = true;
   const card = $("auth-split-card");
   if (card) {
     const isSignup = view === "signup";
     card.classList.toggle("mode-signup", isSignup);
     card.classList.toggle("mode-signin", !isSignup);
-    $("auth-blue-title").textContent = isSignup ? "HELLO, FRIEND" : "WELCOME BACK";
+    $("auth-blue-title").textContent = isSignup ? "HELLO, FRIEND" : view === "google" ? "GOOGLE SIGN-IN" : view === "2fa" ? "2FA SECURITY" : "WELCOME BACK";
     $("auth-blue-sub").textContent = isSignup
       ? "Create your account to build, customize, and save resumes & CVs anytime."
-      : "Sign in to access your saved resumes, templates, and ATS screening history.";
+      : view === "google"
+        ? "Verify your Google email and password to access your ResumeForge studio."
+        : view === "2fa"
+          ? "Enter your 6-digit Google Authenticator code to finish signing in."
+          : "Sign in to access your saved resumes, templates, and ATS screening history.";
   }
   setAuthFeedback();
 }
@@ -894,6 +911,14 @@ async function enterLanding(name, welcomeMsg = "") {
     }
   }
   window.scrollTo(0, 0);
+  const bot = $("toucan-bot");
+  if (bot) {
+    bot.classList.remove("is-quiet");
+    bot.classList.remove("just-landed");
+    void bot.offsetWidth;
+    bot.classList.add("just-landed");
+  }
+  if (window._openTocoOnLogin) window._openTocoOnLogin(name);
 }
 
 async function enterWorkspace(view = "templates") {
@@ -925,6 +950,13 @@ async function auth(path) {
     : { name: "", email: $("a-email").value, password: $("a-pass").value };
   try {
     const j = await api(path, "POST", payload);
+    if (j.requires_2fa) {
+      if ($("tfa-login-sub")) $("tfa-login-sub").textContent = j.message || "Enter your 6-digit Google Authenticator code.";
+      if ($("tfa-code")) $("tfa-code").value = "";
+      showAuthView("2fa");
+      setAuthFeedback("", j.message);
+      return;
+    }
     const msg = isReg
       ? `Account created successfully! Welcome, ${j.name}.`
       : `Logged in successfully! Welcome back, ${j.name}.`;
@@ -1115,15 +1147,115 @@ document.querySelectorAll(".nav-tab").forEach(tab => {
 });
 
 $("l-forgot").onclick = e => { e.preventDefault(); $("f-email").value = $("a-email").value.trim(); showAuthView("forgot"); };
-$("b-back-login").onclick = () => { clearResetUrl(); showAuthView("login"); };
-$("b-reset-cancel").onclick = () => { clearResetUrl(); showAuthView("login"); };
+if ($("l-signup-forgot")) $("l-signup-forgot").onclick = e => { e.preventDefault(); $("f-email").value = $("reg-email").value.trim(); window._switchAuthLiquid("forgot"); };
+if ($("l-google-forgot")) $("l-google-forgot").onclick = e => { e.preventDefault(); $("f-email").value = $("g-email").value.trim(); showAuthView("forgot"); };
+if ($("b-google-open")) $("b-google-open").onclick = () => { $("g-email").value = $("a-email").value.trim(); showAuthView("google"); };
+if ($("b-google-open-signup")) $("b-google-open-signup").onclick = () => { $("g-email").value = $("reg-email").value.trim(); window._switchAuthLiquid("google"); };
+if ($("b-google-back")) $("b-google-back").onclick = e => { e.preventDefault(); showAuthView("login"); };
+if ($("b-2fa-back")) $("b-2fa-back").onclick = e => { e.preventDefault(); showAuthView("login"); };
+if ($("b-google-submit")) {
+  $("b-google-submit").onclick = async () => {
+    setAuthFeedback();
+    try {
+      const j = await api("/google-login", "POST", { email: $("g-email").value, password: $("g-pass").value });
+      if (j.requires_2fa) {
+        if ($("tfa-login-sub")) $("tfa-login-sub").textContent = j.message || "Enter your 6-digit Google Authenticator code.";
+        if ($("tfa-code")) $("tfa-code").value = "";
+        showAuthView("2fa");
+        setAuthFeedback("", j.message);
+        return;
+      }
+      await enterLanding(j.name, `Signed in with Google! Welcome, ${j.name}.`);
+    } catch (e) { setAuthFeedback(e.message); }
+  };
+}
+if ($("b-2fa-verify")) {
+  $("b-2fa-verify").onclick = async () => {
+    setAuthFeedback();
+    try {
+      const j = await api("/login/2fa", "POST", { code: $("tfa-code").value });
+      await enterLanding(j.name, `2FA verified! Welcome back, ${j.name}.`);
+    } catch (e) { setAuthFeedback(e.message); }
+  };
+}
+$("b-back-login").onclick = e => { if (e) e.preventDefault(); clearResetUrl(); showAuthView("login"); };
+$("b-reset-cancel").onclick = e => { if (e) e.preventDefault(); clearResetUrl(); showAuthView("login"); };
 $("b-forgot").onclick = async () => {
   setAuthFeedback();
+  const box = $("reset-preview-box");
+  if (box) box.hidden = true;
   try {
     const j = await api("/forgot-password", "POST", { email: $("f-email").value });
     setAuthFeedback("", j.message);
+    if (j.reset_url && box) {
+      box.innerHTML = `<strong>Reset Link Ready:</strong><br><a href="${esc(j.reset_url)}">Open Password Reset Page →</a>`;
+      box.hidden = false;
+    }
   } catch (e) { setAuthFeedback(e.message); }
 };
+
+/* --- Google Authenticator (2FA) Settings Modal --- */
+async function openTwoFAModal() {
+  const modal = $("twofa-modal");
+  if (!modal) return;
+  $("twofa-msg").textContent = "";
+  $("twofa-err").textContent = "";
+  $("twofa-setup-details").hidden = true;
+  modal.hidden = false;
+  try {
+    const st = await api("/2fa/status");
+    $("twofa-enable-box").hidden = !!st.enabled;
+    $("twofa-disable-box").hidden = !st.enabled;
+    $("twofa-status-text").textContent = st.enabled
+      ? `Google Authenticator is protecting ${st.email}.`
+      : `Add 6-digit Google Authenticator verification for ${st.email}.`;
+  } catch (e) {
+    $("twofa-err").textContent = e.message;
+  }
+}
+if ($("b-open-2fa")) $("b-open-2fa").onclick = openTwoFAModal;
+if ($("b-land-2fa")) $("b-land-2fa").onclick = openTwoFAModal;
+if ($("b-close-2fa")) $("b-close-2fa").onclick = () => { $("twofa-modal").hidden = true; };
+if ($("twofa-modal")) $("twofa-modal").onclick = e => { if (e.target === $("twofa-modal")) $("twofa-modal").hidden = true; };
+if ($("b-twofa-start")) {
+  $("b-twofa-start").onclick = async () => {
+    $("twofa-err").textContent = "";
+    $("twofa-msg").textContent = "";
+    try {
+      const r = await api("/2fa/setup", "POST");
+      $("twofa-qr-wrap").innerHTML = r.qr_svg || "";
+      $("twofa-secret-code").textContent = r.secret;
+      $("twofa-setup-code").value = "";
+      $("twofa-setup-details").hidden = false;
+    } catch (e) { $("twofa-err").textContent = e.message; }
+  };
+}
+if ($("b-twofa-confirm")) {
+  $("b-twofa-confirm").onclick = async () => {
+    $("twofa-err").textContent = "";
+    $("twofa-msg").textContent = "";
+    try {
+      const r = await api("/2fa/enable", "POST", { code: $("twofa-setup-code").value });
+      $("twofa-msg").textContent = r.message;
+      await openTwoFAModal();
+      $("twofa-msg").textContent = r.message;
+    } catch (e) { $("twofa-err").textContent = e.message; }
+  };
+}
+if ($("b-twofa-disable")) {
+  $("b-twofa-disable").onclick = async () => {
+    $("twofa-err").textContent = "";
+    $("twofa-msg").textContent = "";
+    const val = $("twofa-disable-pw").value.trim();
+    const payload = /^\d{6}$/.test(val) ? { code: val } : { password: val };
+    try {
+      const r = await api("/2fa/disable", "POST", payload);
+      $("twofa-disable-pw").value = "";
+      await openTwoFAModal();
+      $("twofa-msg").textContent = r.message;
+    } catch (e) { $("twofa-err").textContent = e.message; }
+  };
+}
 $("b-reset").onclick = async () => {
   setAuthFeedback();
   const pw = $("r-pass").value;
@@ -1389,25 +1521,36 @@ function initToucanBot() {
     }, 520);
   };
 
-  const greet = () => {
+  const greet = (userName = currentUser) => {
+    const who = userName ? `, <strong>${esc(userName)}</strong>` : "";
     replyLikeChatGPT(
-      `Welcome! I'm <strong>Toco</strong> 🦜, your personal Resume &amp; CV coach. ` +
-      `Tell me your target role or tap a quick prompt below—I'll thoughtfully review your resume, suggest what to add or gently trim, and recommend tailored models both inside and beyond ResumeForge.`
+      `Welcome${who}! I'm <strong>Toco</strong> 🦜, perched right here on my branch to help! ` +
+      `I can <strong>create a new resume</strong> from your details using any template, review your draft politely, or check uploaded files for errors.`
     );
   };
 
-  const openPanel = () => {
+  const openPanel = (userName = "") => {
     panel.hidden = false;
     toggleBtn.setAttribute("aria-expanded", "true");
     if (!greeted) {
       greeted = true;
-      greet();
+      greet(userName);
     }
   };
 
   const closePanel = () => {
+    panel.classList.remove("is-expanded");
+    if (expandBtn) {
+      expandBtn.textContent = "⤢";
+      expandBtn.title = "Full-screen view";
+    }
     panel.hidden = true;
     toggleBtn.setAttribute("aria-expanded", "false");
+  };
+
+  window._openTocoOnLogin = userName => {
+    if ($("landing").hidden) return;
+    openPanel(userName);
   };
 
   toggleBtn.onclick = () => (panel.hidden ? openPanel() : closePanel());
@@ -1532,7 +1675,62 @@ function initToucanBot() {
     );
   };
 
+  const openResumeCreatorCard = (prefill = {}) => {
+    const tplOptions = TEMPLATES.map(t => `<option value="${t.id}" ${prefill.template === t.id ? "selected" : ""}>${esc(t.name)} (${esc(t.badge)})</option>`).join("");
+    replyLikeChatGPT(
+      `Let's build your resume right now! Fill in your details below, pick a template, and I'll create &amp; open it in the Editor:` +
+      `<div class="toco-builder-form">` +
+      `<input class="tb-name" placeholder="Your Full Name" value="${esc(prefill.name || currentUser || "")}">` +
+      `<input class="tb-email" type="email" placeholder="Email Address" value="${esc(prefill.email || "")}">` +
+      `<input class="tb-role" placeholder="Target Role / Title (e.g. Python Developer)" value="${esc(prefill.role || "")}">` +
+      `<input class="tb-skills" placeholder="Skills (comma-separated, e.g. Python, Flask, SQL)" value="${esc(prefill.skills || "")}">` +
+      `<textarea class="tb-exp" rows="2" placeholder="Experience or Project highlight (e.g. Built REST API at Acme | 2024)">${esc(prefill.exp || "")}</textarea>` +
+      `<input class="tb-edu" placeholder="Education (e.g. B.S. Computer Science | State Univ | 2024)" value="${esc(prefill.edu || "")}">` +
+      `<select class="tb-tpl">${tplOptions}</select>` +
+      `<button type="button" class="tb-submit btn-sm">✨ Create &amp; Open Resume</button>` +
+      `</div>`
+    );
+  };
+
   panel.addEventListener("click", async e => {
+    const tbBtn = e.target.closest(".tb-submit");
+    if (tbBtn) {
+      const box = tbBtn.closest(".toco-builder-form");
+      if (!box) return;
+      const name = box.querySelector(".tb-name").value.trim() || currentUser || "Your Name";
+      const email = box.querySelector(".tb-email").value.trim();
+      const role = box.querySelector(".tb-role").value.trim() || "Professional";
+      const skills = box.querySelector(".tb-skills").value.trim();
+      const exp = box.querySelector(".tb-exp").value.trim();
+      const edu = box.querySelector(".tb-edu").value.trim();
+      const tplId = box.querySelector(".tb-tpl").value;
+      const tpl = TEMPLATES.find(t => t.id === tplId) || TEMPLATES[0];
+      const docLabel = tpl.kind === "cv" ? "CV" : "Resume";
+      const data = normalizeResumeData({
+        name,
+        email,
+        objective: `${role} skilled in ${skills || "delivering impactful results and modern workflows"}.`,
+        skills,
+        experience: exp,
+        education: edu,
+        projects: exp ? "" : `${role} Portfolio Project | Built with ${skills || "modern tools"}`
+      });
+      data._style = { template: tpl.id, accent_color: tpl.accent, font: tpl.font, spacing: "normal", page_size: "A4" };
+      tbBtn.disabled = true;
+      tbBtn.textContent = "Creating...";
+      try {
+        const res = await api("/resumes", "POST", { title: `${name} - ${role} (${tpl.name})`, data });
+        await enterWorkspace("editor");
+        await openResume(res.id);
+        closePanel();
+        showToast(`Toco created your ${docLabel.toLowerCase()} with ${tpl.name}!`);
+      } catch (err) {
+        tbBtn.disabled = false;
+        tbBtn.textContent = "✨ Create & Open Resume";
+        replyLikeChatGPT(`<strong>Could not create resume:</strong> ${esc(err.message)}`, "toco-err");
+      }
+      return;
+    }
     const copyBtn = e.target.closest(".toco-copy-btn");
     if (copyBtn) {
       const bodyEl = copyBtn.closest(".toco-msg")?.querySelector(".toco-msg-body");
@@ -1548,7 +1746,8 @@ function initToucanBot() {
       if (isThinking) return;
       const act = chip.dataset.toco;
       addMsg(esc(chip.textContent.trim()), "user");
-      if (act === "review") reviewResumePolite();
+      if (act === "create") openResumeCreatorCard();
+      else if (act === "review") reviewResumePolite();
       else if (act === "models") suggestModels();
       else if (act === "summary") draftSummary();
       else if (act === "tips") giveTips();
@@ -1631,6 +1830,19 @@ function initToucanBot() {
     const editorHasData = Boolean((d.name || d.objective || d.experience || d.skills || d.projects).trim());
     const knownSkills = (d.skills || "").split(",").map(s => s.trim()).filter(Boolean);
     const activeSkills = knownSkills.length ? knownSkills : (lastUploadAudit?.skills || []);
+
+    if (/create.*resume|build.*resume|make.*resume|create.*cv|build.*cv|generate.*resume/.test(low)) {
+      const nameM = q.match(/name[:\s-]+([^,;]+)/i);
+      const emailM = q.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      const skillsM = q.match(/skills?[:\s-]+([^;\n]+)/i);
+      const roleM = q.match(/(?:role|title|for)\s+(?:a\s+)?([A-Za-z0-9\s/+-]{3,40})/i);
+      return openResumeCreatorCard({
+        name: nameM ? nameM[1].trim() : "",
+        email: emailM ? emailM[0] : "",
+        skills: skillsM ? skillsM[1].trim() : "",
+        role: roleM ? roleM[1].trim() : ""
+      });
+    }
 
     if (/upload|error|mistake|bug|problem|fix.*resume|check.*file/.test(low)) {
       if (lastUploadAudit) {
